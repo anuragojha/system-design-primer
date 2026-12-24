@@ -528,6 +528,7 @@ Active-active failover can also be referred to as master-master failover.
 
 * Fail-over adds more hardware and additional complexity.
 * There is a potential for loss of data if the active system fails before any newly written data can be replicated to the passive.
+* Stateful active-passive systems require built-in failover coordination (such as leader election, quorum, or fencing/STONITH); bolting on an external failover trigger without it risks split-brain and data corruption.
 
 ### Replication
 
