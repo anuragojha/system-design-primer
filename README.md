@@ -2011,7 +2011,7 @@ Handy metrics derived from the sequential transfer times above (note: throughput
 * [GitHub Engineering Blog](https://github.blog/category/engineering)
 * [Google Research Blog](http://googleresearch.blogspot.com/)
 * [Groupon Engineering Blog](https://engineering.groupon.com/)
-* [Heroku Engineering Blog](https://engineering.heroku.com/)
+* [Heroku Engineering Blog](https://www.heroku.com/blog/category/engineering/)
 * [HubSpot Engineering Blog](https://hubspot.engineering/blog/)
 * [High Scalability](http://highscalability.com/)
 * [Instagram Engineering](http://instagram-engineering.tumblr.com/)
