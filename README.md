@@ -463,12 +463,17 @@ Responses return the most readily available version of the data available on any
 
 AP is a good choice if the business needs to allow for [eventual consistency](#eventual-consistency) or when the system needs to continue working despite external errors.
 
+#### Limitations of the CAP theorem
+
+CAP uses narrow formal definitions: **consistency** means [linearizability](https://en.wikipedia.org/wiki/Linearizability) (not ACID consistency), and **availability** means every non-failing node returns a non-error response (not general uptime). In practice, many systems (e.g., Cassandra) offer tunable consistency per operation rather than fitting strictly into CP or AP, and systems still trade off consistency vs. latency even when there is no partition (captured by the PACELC theorem). See [Martin Kleppmann's critique](https://martin.kleppmann.com/2015/05/11/please-stop-calling-databases-cp-or-ap.html) for details.
+
 ### Source(s) and further reading
 
 * [CAP theorem revisited](https://robertgreiner.com/cap-theorem-revisited/)
 * [A plain english introduction to CAP theorem](http://ksat.me/a-plain-english-introduction-to-cap-theorem)
 * [CAP FAQ](https://github.com/henryr/cap-faq)
 * [The CAP theorem](https://www.youtube.com/watch?v=k-Yaq8AHlFA)
+* [Please stop calling databases CP or AP](https://martin.kleppmann.com/2015/05/11/please-stop-calling-databases-cp-or-ap.html)
 
 ## Consistency patterns
 
