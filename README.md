@@ -172,6 +172,7 @@ Review the [Contributing Guidelines](CONTRIBUTING.md).
     * [Remote procedure call (RPC)](#remote-procedure-call-rpc)
     * [Representational state transfer (REST)](#representational-state-transfer-rest)
 * [Security](#security)
+* [Cost-aware system design](#cost-aware-system-design)
 * [Appendix](#appendix)
     * [Powers of two table](#powers-of-two-table)
     * [Latency numbers every programmer should know](#latency-numbers-every-programmer-should-know)
@@ -1661,6 +1662,153 @@ Prevents unauthorized disclosure if storage or backups are compromised.
 * [Basics of Web Application Security](https://martinfowler.com/articles/web-security-basics.html)
 * [OWASP Top Ten](https://owasp.org/projects/top-ten)
 * [OWASP XSS Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html)
+
+## Cost-aware system design
+
+Designing for correctness and scale is necessary but not sufficient.  Real systems must also be **economically viable** at every traffic level.  Cost optimization is a first-class design concern because:
+
+* Cloud and SaaS vendors charge in fundamentally different ways (per-seat, per-call, tiered, committed-use); picking the wrong model turns a profitable product into a money-losing one at scale.
+* Many architectural patterns (fan-out, caching, async queues) exist *precisely* because they reduce cost, not only latency.
+* Engineers who can reason about cost trade-offs are more effective in cross-functional product discussions.
+
+### Pricing model taxonomy
+
+| Model | Also called | Typical vendor examples | Cost driver |
+|---|---|---|---|
+| **Per-seat / flat-rate** | Subscription, per-user | Salesforce, GitHub Teams, most SaaS | Number of licensed users; cost is fixed per period |
+| **Per-call / pay-per-use** | Consumption, metered | Stripe, Twilio, AWS Lambda, most REST APIs | Each invocation or unit of data |
+| **Tiered / volume** | Bundled | SendGrid, Datadog | Discounted rate after threshold |
+| **Committed-use / reserved** | Enterprise contract | AWS Savings Plans, GCP CUDs | Upfront commitment traded for lower unit price |
+| **Freemium** | — | PagerDuty, Slack legacy | Free tier up to a limit; hard cost cliff |
+
+### Per-seat vs per-call: break-even analysis
+
+**Per-seat** is cheaper when a *small number of users* make *many calls*:
+
+```
+break_even_actions_per_user = per_seat_price_per_period / per_call_cost_per_action
+```
+
+**Example:** A search API costs `$0.002`/call and a per-seat license is `$20`/month.  The break-even volume is `$20 / $0.002 = 10,000` searches/user/month.  If users average 15,000 searches/month, per-call costs `$30` (per-seat saves 33%).  If users average 500 searches/month, per-call costs `$1` (per-seat is 20x more expensive).
+
+Model your *distribution* of usage, not just the average—a heavy tail of power users can flip the decision.
+
+### Fan-out and per-call cost
+
+Fan-out (one inbound event triggers many outbound calls) multiplies per-call costs directly:
+
+```
+total_cost = inbound_events × fan_out_factor × cost_per_downstream_call
+```
+
+Strategies to control fan-out costs:
+
+1. **Push-on-write only for active users** — Assemble feeds on read for inactive users to avoid wasted writes.
+2. **Batch downstream calls** — Accumulate events briefly and issue batch requests where supported (e.g., SQS `SendMessageBatch`).
+3. **Coalesce duplicate work** — Serve concurrent requests for the same resource from a single upstream fetch.
+4. **Tier fan-out priority** — Route low-priority or inactive recipients to a cheaper asynchronous path.
+
+### Cap-and-shed patterns for metered APIs
+
+When a third-party API charges per call, unbounded usage becomes both a financial and operational risk.
+
+#### Token-bucket rate limiter (client-side)
+
+```python
+import threading
+import time
+
+
+class BudgetRateLimiter:
+    """Limits calls to an external metered API to stay within a cost budget."""
+
+    def __init__(self, calls_per_second: float, max_burst: int = 10):
+        self.rate = calls_per_second
+        self.tokens = max_burst
+        self.max_tokens = max_burst
+        self.last_refill = time.monotonic()
+        self._lock = threading.Lock()
+
+    def _refill(self):
+        now = time.monotonic()
+        elapsed = now - self.last_refill
+        self.tokens = min(self.max_tokens, self.tokens + elapsed * self.rate)
+        self.last_refill = now
+
+    def acquire(self, tokens: int = 1) -> bool:
+        with self._lock:
+            self._refill()
+            if self.tokens >= tokens:
+                self.tokens -= tokens
+                return True
+            return False
+```
+
+#### Spend circuit-breaker
+
+```python
+from collections import deque
+from dataclasses import dataclass, field
+import threading
+import time
+
+
+@dataclass
+class SpendCircuitBreaker:
+    budget_per_hour_usd: float
+    cost_per_call_usd: float
+    _window: deque = field(default_factory=deque)
+    _lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
+
+    def _prune(self):
+        cutoff = time.monotonic() - 3600  # 1-hour rolling window
+        while self._window and self._window[0] < cutoff:
+            self._window.popleft()
+
+    @property
+    def current_spend_usd(self) -> float:
+        with self._lock:
+            self._prune()
+            return len(self._window) * self.cost_per_call_usd
+
+    def allow(self) -> bool:
+        with self._lock:
+            self._prune()
+            if len(self._window) * self.cost_per_call_usd >= self.budget_per_hour_usd:
+                return False  # circuit open
+            self._window.append(time.monotonic())
+            return True  # circuit closed — call allowed
+```
+
+#### Shedding strategies (least to most user impact)
+
+| Strategy | Description | User impact |
+|---|---|---|
+| **Serve stale cache** | Return the most recent cached result without a fresh API call | Invisible if TTL is reasonable |
+| **Probabilistic sampling** | Enrich only *p%* of requests; use heuristics for the rest | Slight quality degradation |
+| **Priority queuing** | Shed low-priority traffic; guarantee quota for high-priority paths | Low-priority users see degraded service |
+| **Graceful 429** | Return a retryable error with `Retry-After` header | Client must handle the error |
+| **Feature flag disable** | Turn off the enrichment feature entirely until the budget resets | Feature unavailable |
+
+### Flat-rate contracts vs pay-per-call
+
+| | Predictable usage | Unpredictable usage |
+|---|---|---|
+| **High volume** | Flat-rate / committed-use contract | Pay-per-call + cap |
+| **Low/medium volume** | Pay-per-call | Pay-per-call |
+| **Prototype / pre-product** | Pay-per-call | Pay-per-call |
+
+### Cost-allocation tagging
+
+* **Tag external API calls** with the internal service, feature, and (where privacy permits) tenant that triggered them.
+* **Track per-tenant unit economics** so heavy usage cannot silently push accounts negative.
+* **Alert on cost spikes** alongside latency and error-rate dashboards—runaway retry loops often surface in billing first.
+
+### Source(s) and further reading
+
+* [AWS Well-Architected Framework — Cost Optimization Pillar](https://docs.aws.amazon.com/wellarchitected/latest/framework/cost-optimization.html)
+* [Stripe Engineering — Designing robust and predictable APIs with idempotency](https://stripe.com/blog/idempotency)
+* [Twitter Engineering — Timelines at Scale](https://www.infoq.com/presentations/Twitter-Timeline-Scalability/)
 
 ## Appendix
 
