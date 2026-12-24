@@ -124,6 +124,7 @@ Review the [Contributing Guidelines](CONTRIBUTING.md).
     * [Active-active](#active-active)
     * [Layer 4 load balancing](#layer-4-load-balancing)
     * [Layer 7 load balancing](#layer-7-load-balancing)
+    * [Consistent hashing](#consistent-hashing)
     * [Horizontal scaling](#horizontal-scaling)
 * [Reverse proxy (web server)](#reverse-proxy-web-server)
     * [Load balancer vs reverse proxy](#load-balancer-vs-reverse-proxy)
@@ -703,6 +704,7 @@ Load balancers can route traffic based on various metrics, including:
 * [Round-robin or weighted round-robin](https://g33kinfo.com/info/round-robin-vs-weighted-round-robin-lb/)
 * [Layer 4](#layer-4-load-balancing)
 * [Layer 7](#layer-7-load-balancing)
+* [Consistent hashing](#consistent-hashing)
 
 ### Layer 4 load balancing
 
@@ -713,6 +715,14 @@ Layer 4 load balancers look at info at the [transport layer](#communication) to 
 Layer 7 load balancers look at the [application layer](#communication) to decide how to distribute requests.  This can involve contents of the header, message, and cookies.  Layer 7 load balancers terminate network traffic, read the message, make a load-balancing decision, then open a connection to the selected server.  For example, a layer 7 load balancer can direct video traffic to servers that host videos while directing more sensitive user billing traffic to security-hardened servers.
 
 At the cost of flexibility, layer 4 load balancing requires less time and computing resources than layer 7, although the performance impact can be minimal on modern commodity hardware.
+
+### Consistent hashing
+
+Consistent hashing distributes requests or keys across servers arranged on a logical **hash ring** so that adding or removing a node only remaps roughly `K / n` keys on average (where `K` is the number of keys and `n` is the number of nodes), minimizing cache invalidation and data movement.
+
+* **Hash ring** - Both servers and request keys are hashed onto the same circular hash space (e.g., `0` to `2^32 - 1`).
+* **Lookup** - A request is routed to the first server encountered moving clockwise from the key's hash position.
+* **Virtual nodes (vnodes)** - Each physical server is mapped to multiple positions on the ring.  Without virtual nodes, uneven spacing can cause severe skew and hotspots; virtual nodes smooth load distribution and allow weighting nodes by capacity.
 
 ### Horizontal scaling
 
