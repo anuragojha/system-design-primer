@@ -1,5 +1,6 @@
 from abc import ABCMeta, abstractmethod
 from enum import Enum
+import random
 import sys
 
 
@@ -43,7 +44,7 @@ class BlackJackCard(Card):
 
     @property
     def value(self):
-        if self.is_ace() == 1:
+        if self.is_ace():
             return 1
         elif self.is_face_card():
             return 10
@@ -52,6 +53,8 @@ class BlackJackCard(Card):
 
     @value.setter
     def value(self, new_value):
+        if isinstance(new_value, bool) or not isinstance(new_value, int):
+            raise TypeError('Card value must be an integer: {!r}'.format(new_value))
         if 1 <= new_value <= 13:
             self._value = new_value
         else:
@@ -60,8 +63,8 @@ class BlackJackCard(Card):
 
 class Hand(object):
 
-    def __init__(self, cards):
-        self.cards = cards
+    def __init__(self, cards=None):
+        self.cards = list(cards) if cards is not None else []
 
     def add_card(self, card):
         self.cards.append(card)
@@ -77,7 +80,7 @@ class BlackJackHand(Hand):
 
     BLACKJACK = 21
 
-    def __init__(self, cards):
+    def __init__(self, cards=None):
         super(BlackJackHand, self).__init__(cards)
 
     def score(self):
@@ -92,26 +95,34 @@ class BlackJackHand(Hand):
 
     def possible_scores(self):
         """Return a list of possible scores, taking Aces into account."""
-        pass
+        total = 0
+        num_aces = 0
+        for card in self.cards:
+            total += card.value
+            if card.is_ace():
+                num_aces += 1
+        return [total + 10 * k for k in range(num_aces + 1)]
 
 
 class Deck(object):
 
-    def __init__(self, cards):
-        self.cards = cards
+    def __init__(self, cards=None):
+        self.cards = list(cards) if cards is not None else []
         self.deal_index = 0
 
     def remaining_cards(self):
-        return len(self.cards) - self.deal_index
+        return max(0, len(self.cards) - self.deal_index)
 
     def deal_card(self):
-        try:
-            card = self.cards[self.deal_index]
-            card.is_available = False
-            self.deal_index += 1
-        except IndexError:
+        if self.deal_index < 0 or self.deal_index >= len(self.cards):
             return None
+        card = self.cards[self.deal_index]
+        card.is_available = False
+        self.deal_index += 1
         return card
 
     def shuffle(self):
-        pass
+        random.shuffle(self.cards)
+        self.deal_index = 0
+        for card in self.cards:
+            card.is_available = True
