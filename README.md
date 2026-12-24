@@ -1810,7 +1810,7 @@ Handy metrics derived from the sequential transfer times above (note: throughput
 > Questions you encounter might be from the same domain.
 
 * [Airbnb Engineering](http://nerds.airbnb.com/)
-* [Atlassian Developers](https://developer.atlassian.com/blog/)
+* [Atlassian Engineering](https://engineering.atlassian.com/)
 * [AWS Blog](https://aws.amazon.com/blogs/aws/)
 * [Bitly Engineering Blog](http://word.bitly.com/)
 * [Box Blogs](https://blog.box.com/blog/category/engineering)
