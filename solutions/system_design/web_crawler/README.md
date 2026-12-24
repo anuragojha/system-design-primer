@@ -1,6 +1,6 @@
 # Design a web crawler
 
-*Note: This document links directly to relevant areas found in the [system design topics](https://github.com/donnemartin/system-design-primer#index-of-system-design-topics) to avoid duplication.  Refer to the linked content for general talking points, tradeoffs, and alternatives.*
+*Note: This document links directly to relevant areas found in the [system design topics](../../../README.md#index-of-system-design-topics) to avoid duplication.  Refer to the linked content for general talking points, tradeoffs, and alternatives.*
 
 ## Step 1: Outline use cases and constraints
 
@@ -18,7 +18,7 @@ Without an interviewer to address clarifying questions, we'll define some use ca
     * Generates reverse index of words to pages containing the search terms
     * Generates titles and snippets for pages
         * Title and snippets are static, they do not change based on search query
-* **User** inputs a search term and sees a list of relevant pages with titles and snippets  the crawler generated
+* **User** inputs a search term and sees a list of relevant pages with titles and snippets the crawler generated
     * Only sketch high level components and interactions for this use case, no need to go into depth
 * **Service** has high availability
 
@@ -46,7 +46,7 @@ Without an interviewer to address clarifying questions, we'll define some use ca
         * For simplicity, count changes the same as new pages
 * 100 billion searches per month
 
-Exercise the use of more traditional systems - don't use existing systems such as [solr](http://lucene.apache.org/solr/) or [nutch](http://nutch.apache.org/).
+Exercise the use of more traditional systems - don't use existing systems such as [Apache Solr](https://solr.apache.org/) or [Apache Nutch](https://nutch.apache.org/).
 
 #### Calculate usage
 
@@ -81,18 +81,18 @@ We'll assume we have an initial list of `links_to_crawl` ranked initially based 
 
 We'll use a table `crawled_links` to store processed links and their page signatures.
 
-We could store `links_to_crawl` and `crawled_links` in a key-value **NoSQL Database**.  For the ranked links in `links_to_crawl`, we could use [Redis](https://redis.io/) with sorted sets to maintain a ranking of page links.  We should discuss the [use cases and tradeoffs between choosing SQL or NoSQL](https://github.com/donnemartin/system-design-primer#sql-or-nosql).
+We could store `links_to_crawl` and `crawled_links` in a key-value **NoSQL Database**.  For the ranked links in `links_to_crawl`, we could use [Redis](https://redis.io/) with sorted sets to maintain a ranking of page links.  We should discuss the [use cases and tradeoffs between choosing SQL or NoSQL](../../../README.md#sql-or-nosql).
 
 * The **Crawler Service** processes each page link by doing the following in a loop:
-    * Takes the top ranked page link to crawl
+    * Takes the top ranked page link to crawl, fetches the page, and generates its content signature
         * Checks `crawled_links` in the **NoSQL Database** for an entry with a similar page signature
-            * If we have a similar page, reduces the priority of the page link
+            * If we have a similar page, reduces the priority of the page link (or removes it once it drops below a minimum priority threshold)
                 * This prevents us from getting into a cycle
                 * Continue
-            * Else, crawls the link
+            * Else, processes the crawled link
+                * Adds child links to `links_to_crawl` in the **NoSQL Database**
                 * Adds a job to the **Reverse Index Service** queue to generate a [reverse index](https://en.wikipedia.org/wiki/Search_engine_indexing)
                 * Adds a job to the **Document Service** queue to generate a static title and snippet
-                * Generates the page signature
                 * Removes the link from `links_to_crawl` in the **NoSQL Database**
                 * Inserts the page link and signature to `crawled_links` in the **NoSQL Database**
 
@@ -116,11 +116,11 @@ class PagesDataStore(object):
         ...
 
     def reduce_priority_link_to_crawl(self, url):
-        """Reduce the priority of a link in `links_to_crawl` to avoid cycles."""
+        """Reduce the priority of a link in `links_to_crawl` (or drop it below a floor) to avoid cycles."""
         ...
 
     def extract_max_priority_page(self):
-        """Return the highest priority link in `links_to_crawl`."""
+        """Return the highest priority page in `links_to_crawl`."""
         ...
 
     def insert_crawled_link(self, url, signature):
@@ -128,7 +128,7 @@ class PagesDataStore(object):
         ...
 
     def crawled_similar(self, signature):
-        """Determine if we've already crawled a page matching the given signature"""
+        """Determine if we've already crawled a page matching the given signature."""
         ...
 ```
 
@@ -137,7 +137,7 @@ class PagesDataStore(object):
 ```python
 class Page(object):
 
-    def __init__(self, url, contents, child_urls, signature):
+    def __init__(self, url, contents, child_urls, signature=None):
         self.url = url
         self.contents = contents
         self.child_urls = child_urls
@@ -155,13 +155,14 @@ class Crawler(object):
         self.doc_index_queue = doc_index_queue
 
     def create_signature(self, page):
-        """Create signature based on url and contents."""
+        """Create signature based on page contents."""
         ...
 
     def crawl_page(self, page):
         for url in page.child_urls:
             self.data_store.add_link_to_crawl(url)
-        page.signature = self.create_signature(page)
+        if page.signature is None:
+            page.signature = self.create_signature(page)
         self.data_store.remove_link_to_crawl(page.url)
         self.data_store.insert_crawled_link(page.url, page.signature)
         self.reverse_index_queue.add(page)
@@ -172,6 +173,8 @@ class Crawler(object):
             page = self.data_store.extract_max_priority_page()
             if page is None:
                 break
+            if page.signature is None:
+                page.signature = self.create_signature(page)
             if self.data_store.crawled_similar(page.signature):
                 self.data_store.reduce_priority_link_to_crawl(page.url)
             else:
@@ -190,6 +193,9 @@ We'll want to keep one entry per URL:
 * With 1 billion links to crawl, we could use **MapReduce** to group identical URLs and emit each URL once with its occurrence count.
 
 ```python
+from mrjob.job import MRJob
+
+
 class RemoveDuplicateUrls(MRJob):
 
     def mapper(self, _, line):
@@ -207,11 +213,11 @@ Pages need to be crawled regularly to ensure freshness.  Crawl results could hav
 
 Although we won't dive into details on analytics, we could do some data mining to determine the mean time before a particular page is updated, and use that statistic to determine how often to re-crawl the page.
 
-We might also choose to support a `Robots.txt` file that gives webmasters control of crawl frequency.
+We might also choose to support a `robots.txt` file that gives webmasters control of crawl frequency.
 
 ### Use case: User inputs a search term and sees a list of relevant pages with titles and snippets
 
-* The **Client** sends a request to the **Web Server**, running as a [reverse proxy](https://github.com/donnemartin/system-design-primer#reverse-proxy-web-server)
+* The **Client** sends a request to the **Web Server**, running as a [reverse proxy](../../../README.md#reverse-proxy-web-server)
 * The **Web Server** forwards the request to the **Query API** server
 * The **Query API** server does the following:
     * Parses the query
@@ -224,7 +230,7 @@ We might also choose to support a `Robots.txt` file that gives webmasters contro
         * The **Reverse Index Service** ranks the matching results and returns the top ones
     * Uses the **Document Service** to return titles and snippets
 
-We'll use a public [**REST API**](https://github.com/donnemartin/system-design-primer#representational-state-transfer-rest):
+We'll use a public [**REST API**](../../../README.md#representational-state-transfer-rest):
 
 ```
 $ curl https://search.com/api/v1/search?query=hello+world
@@ -232,25 +238,27 @@ $ curl https://search.com/api/v1/search?query=hello+world
 
 Response:
 
-```
-{
-    "title": "foo's title",
-    "snippet": "foo's snippet",
-    "link": "https://foo.com",
-},
-{
-    "title": "bar's title",
-    "snippet": "bar's snippet",
-    "link": "https://bar.com",
-},
-{
-    "title": "baz's title",
-    "snippet": "baz's snippet",
-    "link": "https://baz.com",
-},
+```json
+[
+    {
+        "title": "foo's title",
+        "snippet": "foo's snippet",
+        "link": "https://foo.com"
+    },
+    {
+        "title": "bar's title",
+        "snippet": "bar's snippet",
+        "link": "https://bar.com"
+    },
+    {
+        "title": "baz's title",
+        "snippet": "baz's snippet",
+        "link": "https://baz.com"
+    }
+]
 ```
 
-For internal communications, we could use [Remote Procedure Calls](https://github.com/donnemartin/system-design-primer#remote-procedure-call-rpc).
+For internal communications, we could use [Remote Procedure Calls](../../../README.md#remote-procedure-call-rpc).
 
 ## Step 4: Scale the design
 
@@ -262,30 +270,30 @@ For internal communications, we could use [Remote Procedure Calls](https://githu
 
 State you would 1) **Benchmark/Load Test**, 2) **Profile** for bottlenecks 3) address bottlenecks while evaluating alternatives and trade-offs, and 4) repeat.  See [Design a system that scales to millions of users on AWS](../scaling_aws/README.md) as a sample on how to iteratively scale the initial design.
 
-It's important to discuss what bottlenecks you might encounter with the initial design and how you might address each of them.  For example, what issues are addressed by adding a **Load Balancer** with multiple **Web Servers**?  **CDN**?  **Master-Slave Replicas**?  What are the alternatives and **Trade-Offs** for each?
+It's important to discuss what bottlenecks you might encounter with the initial design and how you might address each of them.  For example, what issues are addressed by adding a **Load Balancer** with multiple **Web Servers**?  **CDN**?  **Leader-Follower Replicas**?  What are the alternatives and **Trade-Offs** for each?
 
 We'll introduce some components to complete the design and to address scalability issues.  Internal load balancers are not shown to reduce clutter.
 
-*To avoid repeating discussions*, refer to the following [system design topics](https://github.com/donnemartin/system-design-primer#index-of-system-design-topics) for main talking points, tradeoffs, and alternatives:
+*To avoid repeating discussions*, refer to the following [system design topics](../../../README.md#index-of-system-design-topics) for main talking points, tradeoffs, and alternatives:
 
-* [DNS](https://github.com/donnemartin/system-design-primer#domain-name-system)
-* [Load balancer](https://github.com/donnemartin/system-design-primer#load-balancer)
-* [Horizontal scaling](https://github.com/donnemartin/system-design-primer#horizontal-scaling)
-* [Web server (reverse proxy)](https://github.com/donnemartin/system-design-primer#reverse-proxy-web-server)
-* [API server (application layer)](https://github.com/donnemartin/system-design-primer#application-layer)
-* [Cache](https://github.com/donnemartin/system-design-primer#cache)
-* [NoSQL](https://github.com/donnemartin/system-design-primer#nosql)
-* [Consistency patterns](https://github.com/donnemartin/system-design-primer#consistency-patterns)
-* [Availability patterns](https://github.com/donnemartin/system-design-primer#availability-patterns)
+* [DNS](../../../README.md#domain-name-system)
+* [Load balancer](../../../README.md#load-balancer)
+* [Horizontal scaling](../../../README.md#horizontal-scaling)
+* [Web server (reverse proxy)](../../../README.md#reverse-proxy-web-server)
+* [API server (application layer)](../../../README.md#application-layer)
+* [Cache](../../../README.md#cache)
+* [NoSQL](../../../README.md#nosql)
+* [Consistency patterns](../../../README.md#consistency-patterns)
+* [Availability patterns](../../../README.md#availability-patterns)
 
-Some searches are very popular, while others are only executed once.  Popular queries can be served from a **Memory Cache** such as Redis or Memcached to reduce response times and to avoid overloading the **Reverse Index Service** and **Document Service**.  The **Memory Cache** is also useful for handling the unevenly distributed traffic and traffic spikes.  Reading 1 MB sequentially from memory takes about 250 microseconds, while reading from SSD takes 4x and from disk takes 80x longer.<sup><a href=https://github.com/donnemartin/system-design-primer#latency-numbers-every-programmer-should-know>1</a></sup>
+Some searches are very popular, while others are only executed once.  Popular queries can be served from a **Memory Cache** such as Redis or Memcached to reduce response times and to avoid overloading the **Reverse Index Service** and **Document Service**.  The **Memory Cache** is also useful for handling the unevenly distributed traffic and traffic spikes.  Reading 1 MB sequentially from memory takes about 250 microseconds, while reading from SSD takes 4x and from disk takes 80x longer.<sup><a href="../../../README.md#latency-numbers-every-programmer-should-know">1</a></sup>
 
-Below are a few other optimizations to the **Crawling Service**:
+Below are a few other optimizations:
 
-* To handle the data size and request load, the **Reverse Index Service** and **Document Service** will likely need to make heavy use sharding and federation.
-* DNS lookup can be a bottleneck, the **Crawler Service** can keep its own DNS lookup that is refreshed periodically
-* The **Crawler Service** can improve performance and reduce memory usage by keeping many open connections at a time, referred to as [connection pooling](https://en.wikipedia.org/wiki/Connection_pool)
-    * Switching to [UDP](https://github.com/donnemartin/system-design-primer#user-datagram-protocol-udp) could also boost performance
+* To handle the data size and request load, the **Reverse Index Service** and **Document Service** will likely need to make heavy use of sharding and federation.
+* DNS lookup can be a bottleneck; the **Crawler Service** can maintain its own local DNS cache that is refreshed periodically.
+* The **Crawler Service** can improve performance and reduce connection setup overhead by keeping persistent connections open via [connection pooling](https://en.wikipedia.org/wiki/Connection_pool) and HTTP/2 multiplexing
+    * Using [HTTP/3](https://en.wikipedia.org/wiki/HTTP/3) over [QUIC](https://en.wikipedia.org/wiki/QUIC) ([UDP](../../../README.md#user-datagram-protocol-udp)) when supported by target origin servers can further reduce handshake latency and head-of-line blocking
 * Web crawling is bandwidth intensive, ensure there is enough bandwidth to sustain high throughput
 
 ## Additional talking points
@@ -294,58 +302,58 @@ Below are a few other optimizations to the **Crawling Service**:
 
 ### SQL scaling patterns
 
-* [Read replicas](https://github.com/donnemartin/system-design-primer#leader-follower-replication)
-* [Federation](https://github.com/donnemartin/system-design-primer#federation)
-* [Sharding](https://github.com/donnemartin/system-design-primer#sharding)
-* [Denormalization](https://github.com/donnemartin/system-design-primer#denormalization)
-* [SQL Tuning](https://github.com/donnemartin/system-design-primer#sql-tuning)
+* [Read replicas](../../../README.md#leader-follower-replication)
+* [Federation](../../../README.md#federation)
+* [Sharding](../../../README.md#sharding)
+* [Denormalization](../../../README.md#denormalization)
+* [SQL Tuning](../../../README.md#sql-tuning)
 
-#### NoSQL
+### NoSQL
 
-* [Key-value store](https://github.com/donnemartin/system-design-primer#key-value-store)
-* [Document store](https://github.com/donnemartin/system-design-primer#document-store)
-* [Wide column store](https://github.com/donnemartin/system-design-primer#wide-column-store)
-* [Graph database](https://github.com/donnemartin/system-design-primer#graph-database)
-* [SQL vs NoSQL](https://github.com/donnemartin/system-design-primer#sql-or-nosql)
+* [Key-value store](../../../README.md#key-value-store)
+* [Document store](../../../README.md#document-store)
+* [Wide column store](../../../README.md#wide-column-store)
+* [Graph database](../../../README.md#graph-database)
+* [SQL vs NoSQL](../../../README.md#sql-or-nosql)
 
 ### Caching
 
 * Where to cache
-    * [Client caching](https://github.com/donnemartin/system-design-primer#client-caching)
-    * [CDN caching](https://github.com/donnemartin/system-design-primer#cdn-caching)
-    * [Web server caching](https://github.com/donnemartin/system-design-primer#web-server-caching)
-    * [Database caching](https://github.com/donnemartin/system-design-primer#database-caching)
-    * [Application caching](https://github.com/donnemartin/system-design-primer#application-caching)
+    * [Client caching](../../../README.md#client-caching)
+    * [CDN caching](../../../README.md#cdn-caching)
+    * [Web server caching](../../../README.md#web-server-caching)
+    * [Database caching](../../../README.md#database-caching)
+    * [Application caching](../../../README.md#application-caching)
 * What to cache
-    * [Caching at the database query level](https://github.com/donnemartin/system-design-primer#caching-at-the-database-query-level)
-    * [Caching at the object level](https://github.com/donnemartin/system-design-primer#caching-at-the-object-level)
+    * [Caching at the database query level](../../../README.md#caching-at-the-database-query-level)
+    * [Caching at the object level](../../../README.md#caching-at-the-object-level)
 * When to update the cache
-    * [Cache-aside](https://github.com/donnemartin/system-design-primer#cache-aside)
-    * [Write-through](https://github.com/donnemartin/system-design-primer#write-through)
-    * [Write-behind (write-back)](https://github.com/donnemartin/system-design-primer#write-behind-write-back)
-    * [Refresh ahead](https://github.com/donnemartin/system-design-primer#refresh-ahead)
+    * [Cache-aside](../../../README.md#cache-aside)
+    * [Write-through](../../../README.md#write-through)
+    * [Write-behind (write-back)](../../../README.md#write-behind-write-back)
+    * [Refresh ahead](../../../README.md#refresh-ahead)
 
 ### Asynchronism and microservices
 
-* [Message queues](https://github.com/donnemartin/system-design-primer#message-queues)
-* [Task queues](https://github.com/donnemartin/system-design-primer#task-queues)
-* [Back pressure](https://github.com/donnemartin/system-design-primer#back-pressure)
-* [Microservices](https://github.com/donnemartin/system-design-primer#microservices)
+* [Message queues](../../../README.md#message-queues)
+* [Task queues](../../../README.md#task-queues)
+* [Back pressure](../../../README.md#back-pressure)
+* [Microservices](../../../README.md#microservices)
 
 ### Communications
 
 * Discuss tradeoffs:
-    * External communication with clients - [HTTP APIs following REST](https://github.com/donnemartin/system-design-primer#representational-state-transfer-rest)
-    * Internal communications - [RPC](https://github.com/donnemartin/system-design-primer#remote-procedure-call-rpc)
-* [Service discovery](https://github.com/donnemartin/system-design-primer#service-discovery)
+    * External communication with clients - [HTTP APIs following REST](../../../README.md#representational-state-transfer-rest)
+    * Internal communications - [RPC](../../../README.md#remote-procedure-call-rpc)
+* [Service discovery](../../../README.md#service-discovery)
 
 ### Security
 
-Refer to the [security section](https://github.com/donnemartin/system-design-primer#security).
+Refer to the [security section](../../../README.md#security).
 
 ### Latency numbers
 
-See [Latency numbers every programmer should know](https://github.com/donnemartin/system-design-primer#latency-numbers-every-programmer-should-know).
+See [Latency numbers every programmer should know](../../../README.md#latency-numbers-every-programmer-should-know).
 
 ### Ongoing
 

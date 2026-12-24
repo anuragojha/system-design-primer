@@ -1,6 +1,16 @@
 # -*- coding: utf-8 -*-
 
-from mrjob.job import MRJob
+try:
+    from mrjob.job import MRJob
+except ImportError:
+    class MRJob(object):
+
+        def __init__(self, args=None):
+            self.args = [] if args is None else list(args)
+
+        @classmethod
+        def run(cls):
+            cls(args=[])
 
 
 class RemoveDuplicateUrls(MRJob):
