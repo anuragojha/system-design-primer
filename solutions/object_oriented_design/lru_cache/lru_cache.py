@@ -14,18 +14,55 @@ class LinkedList(object):
         self.tail = None
 
     def move_to_front(self, node):
-        pass
+        if node is None or node is self.head:
+            return
+        if node.prev is not None:
+            node.prev.next = node.next
+        if node.next is not None:
+            node.next.prev = node.prev
+        elif node is self.tail:
+            self.tail = node.prev
+        node.prev = None
+        node.next = self.head
+        if self.head is not None:
+            self.head.prev = node
+        else:
+            self.tail = node
+        self.head = node
 
     def append_to_front(self, node):
-        pass
+        if node is None:
+            return
+        node.prev = None
+        node.next = self.head
+        if self.head is not None:
+            self.head.prev = node
+        else:
+            self.tail = node
+        self.head = node
 
     def remove_from_tail(self):
-        pass
+        if self.tail is None:
+            return None
+        removed = self.tail
+        if self.tail.prev is not None:
+            self.tail = self.tail.prev
+            self.tail.next = None
+        else:
+            self.head = None
+            self.tail = None
+        removed.prev = None
+        removed.next = None
+        return removed
 
 
 class Cache(object):
 
     def __init__(self, MAX_SIZE):
+        if isinstance(MAX_SIZE, bool) or not isinstance(MAX_SIZE, int):
+            raise TypeError('MAX_SIZE must be an integer')
+        if MAX_SIZE < 0:
+            raise ValueError('MAX_SIZE must be non-negative')
         self.MAX_SIZE = MAX_SIZE
         self.size = 0
         self.lookup = {}  # key: query, value: node
@@ -49,6 +86,8 @@ class Cache(object):
         If the entry is new and the cache is at capacity, removes the oldest entry
         before the new entry is added.
         """
+        if self.MAX_SIZE == 0:
+            return
         node = self.lookup.get(query)
         if node is not None:
             # Key exists in cache, update the value
@@ -58,8 +97,9 @@ class Cache(object):
             # Key does not exist in cache
             if self.size == self.MAX_SIZE:
                 # Remove the oldest entry from the linked list and lookup
-                self.lookup.pop(self.linked_list.tail.query, None)
-                self.linked_list.remove_from_tail()
+                if self.linked_list.tail is not None:
+                    self.lookup.pop(self.linked_list.tail.query, None)
+                    self.linked_list.remove_from_tail()
             else:
                 self.size += 1
             # Add the new key and value
