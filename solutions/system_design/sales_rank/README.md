@@ -214,24 +214,26 @@ $ curl https://amazon.com/api/v1/popular?category_id=1234
 Response:
 
 ```
-{
-    "id": "100",
-    "category_id": "1234",
-    "total_sold": "100000",
-    "product_id": "50",
-},
-{
-    "id": "53",
-    "category_id": "1234",
-    "total_sold": "90000",
-    "product_id": "200",
-},
-{
-    "id": "75",
-    "category_id": "1234",
-    "total_sold": "80000",
-    "product_id": "3",
-},
+[
+    {
+        "id": "100",
+        "category_id": "1234",
+        "total_sold": "100000",
+        "product_id": "50"
+    },
+    {
+        "id": "53",
+        "category_id": "1234",
+        "total_sold": "90000",
+        "product_id": "200"
+    },
+    {
+        "id": "75",
+        "category_id": "1234",
+        "total_sold": "80000",
+        "product_id": "3"
+    }
+]
 ```
 
 For internal communications, we could use [Remote Procedure Calls](https://github.com/donnemartin/system-design-primer#remote-procedure-call-rpc).
