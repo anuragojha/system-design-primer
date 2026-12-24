@@ -80,7 +80,7 @@ Handy conversion guide:
 
 > Outline a high level design with all important components.
 
-![High level design of Mint.com](../../images/E8klrBh.png)
+![High level design of Mint.com](../../../images/E8klrBh.png)
 
 ## Step 3: Design core components
 
@@ -327,7 +327,7 @@ class SpendingByCategory(MRJob):
 
 > Identify and address bottlenecks, given the constraints.
 
-![Scaled design of Mint.com](../../images/V5q57vU.png)
+![Scaled design of Mint.com](../../../images/V5q57vU.png)
 
 **Important: Do not simply jump right into the final design from the initial design!**
 

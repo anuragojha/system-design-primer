@@ -70,7 +70,7 @@ Handy conversion guide:
 
 > Outline a high level design with all important components.
 
-![High level design of Amazon's sales ranking by category feature](../../images/vwMa1Qu.png)
+![High level design of Amazon's sales ranking by category feature](../../../images/vwMa1Qu.png)
 
 ## Step 3: Design core components
 
@@ -242,7 +242,7 @@ For internal communications, we could use [Remote Procedure Calls](https://githu
 
 > Identify and address bottlenecks, given the constraints.
 
-![Scaled design of Amazon's sales ranking by category feature](../../images/MzExP06.png)
+![Scaled design of Amazon's sales ranking by category feature](../../../images/MzExP06.png)
 
 **Important: Do not simply jump right into the final design from the initial design!**
 

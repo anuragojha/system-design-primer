@@ -162,8 +162,8 @@ Review the [Contributing Guidelines](CONTRIBUTING.md).
 * [Asynchronism](#asynchronism)
     * [Message queues](#message-queues)
     * [Task queues](#task-queues)
-    * [Idempotent operations](#idempotent-operations)
     * [Back pressure](#back-pressure)
+    * [Idempotent operations](#idempotent-operations)
     * [Transactional outbox pattern](#transactional-outbox-pattern)
 * [Communication](#communication)
     * [Hypertext transfer protocol (HTTP)](#hypertext-transfer-protocol-http)
@@ -1265,7 +1265,7 @@ def get_user(self, user_id):
         return json.loads(cached)
     user = db.query("SELECT * FROM users WHERE user_id = %s", (user_id,))
     if user is not None:
-        cache.set(key, json.dumps(user))
+        cache.set(key, json.dumps(user), ex=TTL)  # expire stale entries
     return user
 ```
 
@@ -1296,7 +1296,7 @@ The application uses the cache as the main data store, reading and writing data 
 Application code:
 
 ```python
-set_user(12345, {"foo":"bar"})
+set_user(12345, "Alice", "alice@example.com")
 ```
 
 Cache code:
@@ -1897,7 +1897,7 @@ Handy metrics derived from the sequential transfer times above (note: throughput
 | Question | Reference(s) |
 |---|---|
 | Design a file sync service like Dropbox | [youtube.com](https://www.youtube.com/watch?v=PE4gwstWhmc) |
-| Design a search engine like Google | [queue.acm.org](http://queue.acm.org/detail.cfm?id=988407)<br/>[stackexchange.com](http://programmers.stackexchange.com/questions/38324/interview-question-how-would-you-implement-google-search)<br/>[ardendertat.com](http://www.ardendertat.com/2012/01/11/implementing-search-engines/)<br/>[stanford.edu](https://research.google/pubs/the-anatomy-of-a-large-scale-hypertextual-web-search-engine/) |
+| Design a search engine like Google | [queue.acm.org](http://queue.acm.org/detail.cfm?id=988407)<br/>[stackexchange.com](http://programmers.stackexchange.com/questions/38324/interview-question-how-would-you-implement-google-search)<br/>[ardendertat.com](http://www.ardendertat.com/2012/01/11/implementing-search-engines/)<br/>[research.google](https://research.google/pubs/the-anatomy-of-a-large-scale-hypertextual-web-search-engine/) |
 | Design a scalable web crawler like Google | [quora.com](https://www.quora.com/How-can-I-build-a-web-crawler-from-scratch)<br/>[youtube.com](https://www.youtube.com/watch?v=BKZxZwUgL3Y) |
 | Design Google docs | [code.google.com](https://web.archive.org/web/20160114051031/https://code.google.com/p/google-mobwrite/)<br/>[neil.fraser.name](https://neil.fraser.name/writing/sync/) |
 | Design a key-value store like Redis | [codecapsule.com](http://codecapsule.com/2012/11/07/ikvs-implementing-a-key-value-store-table-of-contents/)<br/>[allthingsdistributed.com](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf) |
@@ -2054,7 +2054,6 @@ Interested in adding a section or helping complete one in-progress?  [Contribute
 
 * Distributed computing with MapReduce
 * Distributed system synchronization and consensus algorithms
-* Consistent hashing
 * Scatter gather
 * [Contribute](#contributing)
 

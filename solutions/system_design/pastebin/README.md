@@ -79,7 +79,7 @@ Handy conversion guide:
 
 > Outline a high level design with all important components.
 
-![High level design of Pastebin.com (or Bit.ly)](../../images/BKsBnmG.png)
+![High level design of Pastebin.com (or Bit.ly)](../../../images/BKsBnmG.png)
 
 ## Step 3: Design core components
 
@@ -239,7 +239,7 @@ To delete expired pastes, we could just scan the **SQL Database** for all entrie
 
 > Identify and address bottlenecks, given the constraints.
 
-![Scaled design of Pastebin.com (or Bit.ly)](../../images/4edXG0T.png)
+![Scaled design of Pastebin.com (or Bit.ly)](../../../images/4edXG0T.png)
 
 **Important: Do not simply jump right into the final design from the initial design!**
 

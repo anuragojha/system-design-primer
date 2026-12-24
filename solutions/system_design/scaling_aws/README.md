@@ -64,7 +64,7 @@ Handy conversion guide:
 
 > Outline a high level design with all important components.
 
-![High level design of an AWS service](../../images/B8LDKD7.png)
+![High level design of an AWS service](../../../images/B8LDKD7.png)
 
 ## Step 3: Design core components
 
@@ -139,7 +139,7 @@ Add a **DNS** such as Route 53 to map the domain to the instance's public IP.
 
 ### Users+
 
-![Scaled design of an AWS service to lighten load on a single box and allow for independent scaling](../../images/rrfjMXB.png)
+![Scaled design of an AWS service to lighten load on a single box and allow for independent scaling](../../../images/rrfjMXB.png)
 
 #### Assumptions
 
@@ -191,7 +191,7 @@ We've been able to address these issues with **Vertical Scaling** so far.  Unfor
 
 ### Users++
 
-![Scaled design of an AWS service to address web server scaling](../../images/raoFTXM.png)
+![Scaled design of an AWS service to address web server scaling](../../../images/raoFTXM.png)
 
 #### Assumptions
 
@@ -220,7 +220,7 @@ Our **Benchmarks/Load Tests** and **Profiling** show that our single **Web Serve
 
 ### Users+++
 
-![Scaled design of an AWS service to address MySQL scaling](../../images/OZCxJr0.png)
+![Scaled design of an AWS service to address MySQL scaling](../../../images/OZCxJr0.png)
 
 **Note:** **Internal Load Balancers** not shown to reduce clutter
 
@@ -258,7 +258,7 @@ Our **Benchmarks/Load Tests** and **Profiling** show that we are read-heavy (100
 
 ### Users++++
 
-![Scaled design of an AWS service with autoscaling added](../../images/3X8nmdL.png)
+![Scaled design of an AWS service with autoscaling added](../../../images/3X8nmdL.png)
 
 #### Assumptions
 
@@ -297,7 +297,7 @@ Our **Benchmarks/Load Tests** and **Profiling** show that our traffic spikes dur
 
 ### Users+++++
 
-![Scaled design of a system that scales to millions of users on AWS](../../images/jj3A5N8.png)
+![Scaled design of a system that scales to millions of users on AWS](../../../images/jj3A5N8.png)
 
 **Note:** **Autoscaling** groups not shown to reduce clutter
 
