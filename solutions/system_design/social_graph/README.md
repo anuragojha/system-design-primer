@@ -63,7 +63,7 @@ Handy conversion guide:
 Without the constraint of millions of users (vertices) and billions of friend relationships (edges), we could solve this unweighted shortest path task with a general BFS approach:
 
 ```python
-class Graph(Graph):
+class Graph(object):
 
     def shortest_path(self, source, dest):
         if source is None or dest is None:
