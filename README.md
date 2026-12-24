@@ -164,6 +164,7 @@ Review the [Contributing Guidelines](CONTRIBUTING.md).
     * [Idempotent operations](#idempotent-operations)
     * [Back pressure](#back-pressure)
 * [Communication](#communication)
+    * [Hypertext transfer protocol (HTTP)](#hypertext-transfer-protocol-http)
     * [Transmission control protocol (TCP)](#transmission-control-protocol-tcp)
     * [User datagram protocol (UDP)](#user-datagram-protocol-udp)
     * [Remote procedure call (RPC)](#remote-procedure-call-rpc)
@@ -1407,7 +1408,7 @@ Designing operations to be [idempotent](https://en.wikipedia.org/wiki/Idempotenc
 
 HTTP is a method for encoding and transporting data between a client and a server.  It is a request/response protocol: clients issue requests and servers issue responses with relevant content and completion status info about the request.  HTTP is self-contained, allowing requests and responses to flow through many intermediate routers and servers that perform load balancing, caching, encryption, and compression.
 
-A basic HTTP request consists of a verb (method) and a resource (endpoint).  Below are common HTTP verbs:
+A basic HTTP request consists of a verb (method) and a resource (endpoint).  Below are the common HTTP verbs:
 
 | Verb | Description | Idempotent* | Safe | Cacheable |
 |---|---|---|---|---|
