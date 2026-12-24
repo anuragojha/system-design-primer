@@ -1,52 +1,50 @@
-#! /usr/bin/env bash
+#!/usr/bin/env bash
 
 generate_from_stdin() {
-  outfile=$1
-  language=$2
+  outfile="$1"
+  language="$2"
 
   echo "Generating '$language' ..."
 
-  pandoc --metadata-file=epub-metadata.yaml --metadata=lang:$2 --from=markdown -o $1 <&0
+  pandoc --metadata-file=epub-metadata.yaml --metadata=lang:"$2" --from=markdown -o "$1"
 
   echo "Done! You can find the '$language' book at ./$outfile"
 }
 
-generate_with_solutions () {
+generate_with_solutions() {
   tmpfile=$(mktemp /tmp/system-design-primer-epub-generator.XXX)
 
-  cat ./README.md >> $tmpfile
+  {
+    cat ./README.md
 
-  for dir in ./solutions/system_design/*; do 
-    case $dir in *template*) continue;; esac
-    case $dir in *__init__.py*) continue;; esac
-    : [[ -d "$dir" ]] && ( cd "$dir" && cat ./README.md >> $tmpfile && echo "" >> $tmpfile )
-  done
+    for dir in ./solutions/system_design/*; do
+      case $dir in *template*|*__init__.py*) continue;; esac
+      [[ -d "$dir" ]] && ( cd "$dir" && cat ./README.md && echo "" )
+    done
+  } >> "$tmpfile"
 
-  cat $tmpfile | generate_from_stdin 'README.epub' 'en'
-
+  generate_from_stdin 'README.epub' 'en' < "$tmpfile"
   rm "$tmpfile"
 }
 
-generate () {
-  name=$1
-  language=$2
+generate() {
+  name="$1"
+  language="$2"
 
-  cat $name.md | generate_from_stdin $name.epub $language
+  generate_from_stdin "$name.epub" "$language" < "$name.md"
 }
 
 # Check if dependencies exist
-check_dependencies () {
+check_dependencies() {
   local i=0
-  for dependency in "${dependencies[@]}"
-  do
+  for dependency in "${dependencies[@]}"; do
     if ! [ -x "$(command -v "$dependency")" ]; then
       echo "Error: $dependency is not installed." >&2
       exit 1
     else
       local requiredver="${dependencies_minimum_version[i]}"
       local currentver="$($dependency --version | head -1 | cut -d ' ' -f 2)"
-      if [ "$(printf '%s
-' "$requiredver" "$currentver" | sort -V | head -n1)" != "$requiredver" ]; then
+      if [ "$(printf '%s\n' "$requiredver" "$currentver" | sort -V | head -n1)" != "$requiredver" ]; then
         echo "Error: $dependency version must be >= ${requiredver} (found ${currentver})." >&2
         exit 1
       fi
@@ -57,8 +55,8 @@ check_dependencies () {
 
 dependencies=("pandoc")
 dependencies_minimum_version=("2.3")
-
 check_dependencies
+
 generate_with_solutions
 generate README-ja ja
 generate README-zh-Hans zh-Hans
