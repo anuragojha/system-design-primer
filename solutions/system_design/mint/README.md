@@ -245,7 +245,7 @@ class Budget(object):
             DefaultCategories.FOOD: self.income * .2,
             DefaultCategories.GAS: self.income * .1,
             DefaultCategories.SHOPPING: self.income * .2,
-            ...
+            # Additional categories...
         }
 
     def override_category_budget(self, category, amount):
