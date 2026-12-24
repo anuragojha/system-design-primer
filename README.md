@@ -164,6 +164,7 @@ Review the [Contributing Guidelines](CONTRIBUTING.md).
     * [Task queues](#task-queues)
     * [Idempotent operations](#idempotent-operations)
     * [Back pressure](#back-pressure)
+    * [Transactional outbox pattern](#transactional-outbox-pattern)
 * [Communication](#communication)
     * [Hypertext transfer protocol (HTTP)](#hypertext-transfer-protocol-http)
     * [Transmission control protocol (TCP)](#transmission-control-protocol-tcp)
@@ -1398,6 +1399,17 @@ If queues start to grow significantly, the queue size can become larger than mem
 Designing operations to be [idempotent](https://en.wikipedia.org/wiki/Idempotence#Computer_science_meaning) (safe to apply multiple times without changing the outcome beyond the first execution) is essential when using message or task queues that provide *at-least-once* delivery—common in distributed and multi-region systems where deduplication adds coordination cost. Examples include idempotency keys, conditional writes, or unique constraints.
 
 **[Google Cloud Pub/Sub](https://cloud.google.com/pubsub)** defaults to *at-least-once* delivery; optional [exactly-once delivery](https://docs.cloud.google.com/pubsub/docs/exactly-once-delivery) is available within a single cloud region for pull subscriptions (including StreamingPull, not push or export subscriptions).
+
+### Transactional outbox pattern
+
+When a service updates a database and publishes an event to a message queue (a **dual write**), one operation can succeed while the other fails, leaving state inconsistent.  The [transactional outbox pattern](https://www.decodable.co/blog/revisiting-the-outbox-pattern) avoids distributed two-phase commit by turning the two operations into a single local ACID database transaction:
+
+1. Write the domain state change and an event row to an `outbox` table within the **same local ACID database transaction**.
+2. Commit the transaction atomically so either both writes persist or neither does.
+3. A separate **message relay** reads committed, unpublished rows—either by polling the `outbox` table or via log-based **Change Data Capture (CDC)** (e.g., Debezium reading the write-ahead log)—and publishes them to the message broker.
+4. Mark or delete published rows (and prune old rows periodically).
+
+Because the relay may crash after publishing and before recording completion, the outbox pattern provides **at-least-once delivery**, not exactly-once delivery.  Downstream consumers must therefore be **idempotent** (e.g., deduplicating by event ID).
 
 ### Disadvantage(s): asynchronism
 
