@@ -1300,10 +1300,10 @@ Write-through is a slow overall operation due to the write operation, but subseq
   <i><a href=http://www.slideshare.net/jboner/scalability-availability-stability-patterns/>Source: Scalability, availability, stability, patterns</a></i>
 </p>
 
-In write-behind, the application does the following:
+In write-behind, the application writes to the cache, and the cache asynchronously writes to the data store:
 
-* Add/update entry in cache
-* Asynchronously write entry to the data store, improving write performance
+* Application adds/updates entry in cache (returns immediately)
+* Cache asynchronously writes entry to the data store, improving write performance
 
 ##### Disadvantage(s): write-behind
 
