@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from mrjob.job import MRJob
+from mrjob.step import MRStep
 
 
 class HitCounts(MRJob):
@@ -37,8 +38,8 @@ class HitCounts(MRJob):
     def steps(self):
         """Run the map and reduce steps."""
         return [
-            self.mr(mapper=self.mapper,
-                    reducer=self.reducer)
+            MRStep(mapper=self.mapper,
+                   reducer=self.reducer)
         ]
 
 

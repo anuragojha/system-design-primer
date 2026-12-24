@@ -186,8 +186,8 @@ Response:
 
 ```
 {
-    "paste_contents": "Hello World"
-    "created_at": "YYYY-MM-DD HH:MM:SS"
+    "paste_contents": "Hello World",
+    "created_at": "YYYY-MM-DD HH:MM:SS",
     "expiration_length_in_minutes": "60"
 }
 ```
