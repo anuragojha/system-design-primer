@@ -50,7 +50,7 @@ Additional topics for interview prep:
   <br/>
 </p>
 
-The provided [Anki flashcard decks](https://apps.ankiweb.net/) use spaced repetition to help you retain key system design concepts.
+The provided [Anki flashcard decks](https://apps.ankiweb.net/) use spaced repetition to help you retain key system design concepts.  Download the raw `.apkg` files before importing them into Anki.
 
 * [System design deck](resources/flash_cards/System%20Design.apkg?raw=true)
 * [System design exercises deck](resources/flash_cards/System%20Design%20Exercises.apkg?raw=true)
