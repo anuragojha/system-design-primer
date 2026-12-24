@@ -164,6 +164,8 @@ class Crawler(object):
         page.signature = self.create_signature(page)
         self.data_store.remove_link_to_crawl(page.url)
         self.data_store.insert_crawled_link(page.url, page.signature)
+        self.reverse_index_queue.add(page)
+        self.doc_index_queue.add(page)
 
     def crawl(self):
         while True:
