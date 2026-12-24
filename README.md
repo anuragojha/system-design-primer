@@ -439,6 +439,7 @@ Generally, you should aim for **maximal throughput** with **acceptable latency**
 ### Source(s) and further reading
 
 * [Understanding latency vs throughput](https://community.cadence.com/cadence_blogs_8/b/fv/posts/understanding-latency-vs-throughput)
+* [Difference between throughput and latency](https://aws.amazon.com/compare/the-difference-between-throughput-and-latency/)
 
 ## Availability vs consistency
 
