@@ -1300,12 +1300,17 @@ set_user(12345, {"foo":"bar"})
 Cache code:
 
 ```python
-def set_user(user_id, values):
-    user = db.query("UPDATE Users WHERE id = {0}", user_id, values)
-    cache.set(user_id, user)
+def set_user(user_id, name, email):
+    user = db.query(
+        "UPDATE users SET name = %s, email = %s WHERE user_id = %s RETURNING *",
+        (name, email, user_id),
+    )
+    key = "user.{0}".format(user_id)
+    cache.set(key, json.dumps(user))
+    return user
 ```
 
-Write-through is a slow overall operation due to the write operation, but subsequent reads of just written data are fast.  Users are generally more tolerant of latency when updating data than reading data.  Data in the cache is not stale.
+Write-through is a slow overall operation due to the write operation, but subsequent reads of just written data are fast.  Users are generally more tolerant of latency when updating data than reading data.  Data in the cache stays fresh for writes that go through this path (though dual-write failures or out-of-band DB updates can still introduce staleness).
 
 ##### Disadvantage(s): write through
 
