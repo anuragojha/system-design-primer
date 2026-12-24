@@ -3,9 +3,9 @@
 
 class QueryApi(object):
 
-    def __init__(self, memory_cache, reverse_index_cluster):
+    def __init__(self, memory_cache, reverse_index_service):
         self.memory_cache = memory_cache
-        self.reverse_index_cluster = reverse_index_cluster
+        self.reverse_index_service = reverse_index_service
 
     def parse_query(self, query):
         """Remove markup, break text into terms, deal with typos,
@@ -17,7 +17,7 @@ class QueryApi(object):
         query = self.parse_query(query)
         results = self.memory_cache.get(query)
         if results is None:
-            results = self.reverse_index_cluster.process_search(query)
+            results = self.reverse_index_service.process_search(query)
             self.memory_cache.set(results=results, query=query)
         return results
 
@@ -27,6 +27,8 @@ class Node(object):
     def __init__(self, query, results):
         self.query = query
         self.results = results
+        self.prev = None
+        self.next = None
 
 
 class LinkedList(object):
@@ -36,13 +38,36 @@ class LinkedList(object):
         self.tail = None
 
     def move_to_front(self, node):
-        ...
+        if node is None or node is self.head:
+            return
+        if node.prev is not None:
+            node.prev.next = node.next
+        if node.next is not None:
+            node.next.prev = node.prev
+        if node is self.tail:
+            self.tail = node.prev
+        self.append_to_front(node)
 
     def append_to_front(self, node):
-        ...
+        node.prev = None
+        node.next = self.head
+        if self.head is not None:
+            self.head.prev = node
+        self.head = node
+        if self.tail is None:
+            self.tail = node
 
     def remove_from_tail(self):
-        ...
+        if self.tail is None:
+            return
+        if self.head is self.tail:
+            self.head = None
+            self.tail = None
+            return
+        new_tail = self.tail.prev
+        new_tail.next = None
+        self.tail.prev = None
+        self.tail = new_tail
 
 
 class Cache(object):
@@ -50,7 +75,7 @@ class Cache(object):
     def __init__(self, MAX_SIZE):
         self.MAX_SIZE = MAX_SIZE
         self.size = 0
-        self.lookup = {}
+        self.lookup = {}  # key: query, value: node
         self.linked_list = LinkedList()
 
     def get(self, query):
@@ -71,6 +96,8 @@ class Cache(object):
         If the entry is new and the cache is at capacity, removes the oldest entry
         before the new entry is added.
         """
+        if self.MAX_SIZE <= 0:
+            return
         node = self.lookup.get(query)
         if node is not None:
             # Key exists in cache, update the value

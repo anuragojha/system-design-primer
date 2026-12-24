@@ -1,6 +1,6 @@
 # Design a key-value cache to save the results of the most recent web server queries
 
-*Note: This document links directly to relevant areas found in the [system design topics](https://github.com/donnemartin/system-design-primer#index-of-system-design-topics) to avoid duplication.  Refer to the linked content for general talking points, tradeoffs, and alternatives.*
+*Note: This document links directly to relevant areas found in the [system design topics](../../../README.md#index-of-system-design-topics) to avoid duplication.  Refer to the linked content for general talking points, tradeoffs, and alternatives.*
 
 ## Step 1: Outline use cases and constraints
 
@@ -45,7 +45,8 @@ Without an interviewer to address clarifying questions, we'll define some use ca
 * 22.5 TB of cache data per month if all 10 billion queries are unique and all are stored
     * 2,250 bytes per search × 10 billion searches per month
     * Assumptions state limited memory, need to determine how to expire contents
-* 4,000 requests per second
+    * Caching the 10 million most recent/popular unique queries requires ~22.5 GB of payload (~25-30 GB with hash table and LRU pointer overhead), fitting comfortably across a small sharded **Memory Cache** cluster
+* 4,000 requests per second on average (higher at peak given uneven traffic distribution)
 
 Handy conversion guide:
 
@@ -64,13 +65,13 @@ Handy conversion guide:
 
 > Dive into details for each core component.
 
-### Use case: User sends a request resulting in a cache hit
+### Use case: User sends a request resulting in a cache hit or cache miss
 
-Popular queries can be served from a **Memory Cache** such as Redis or Memcached to reduce read latency and to avoid overloading the **Reverse Index Service** and **Document Service**.  Reading 1 MB sequentially from memory takes about 250 microseconds, while reading from SSD takes 4x and from disk takes 80x longer.<sup><a href=https://github.com/donnemartin/system-design-primer#latency-numbers-every-programmer-should-know>1</a></sup>
+Popular queries can be served from a **Memory Cache** such as Redis or Memcached to reduce read latency and to avoid overloading the **Reverse Index Service** and **Document Service**.  Reading 1 MB sequentially from memory takes about 250 microseconds, while reading from SSD takes 4x and from disk takes 80x longer.<sup><a href="../../../README.md#latency-numbers-every-programmer-should-know">1</a></sup>
 
 Since the cache has limited capacity, we'll use a least recently used (LRU) approach to expire older entries.
 
-* The **Client** sends a request to the **Web Server**, running as a [reverse proxy](https://github.com/donnemartin/system-design-primer#reverse-proxy-web-server)
+* The **Client** sends a request to the **Web Server**, running as a [reverse proxy](../../../README.md#reverse-proxy-web-server)
 * The **Web Server** forwards the request to the **Query API** server
 * The **Query API** server does the following:
     * Parses the query
@@ -127,6 +128,8 @@ class Node(object):
     def __init__(self, query, results):
         self.query = query
         self.results = results
+        self.prev = None
+        self.next = None
 ```
 
 **LinkedList** implementation:
@@ -139,13 +142,36 @@ class LinkedList(object):
         self.tail = None
 
     def move_to_front(self, node):
-        ...
+        if node is None or node is self.head:
+            return
+        if node.prev is not None:
+            node.prev.next = node.next
+        if node.next is not None:
+            node.next.prev = node.prev
+        if node is self.tail:
+            self.tail = node.prev
+        self.append_to_front(node)
 
     def append_to_front(self, node):
-        ...
+        node.prev = None
+        node.next = self.head
+        if self.head is not None:
+            self.head.prev = node
+        self.head = node
+        if self.tail is None:
+            self.tail = node
 
     def remove_from_tail(self):
-        ...
+        if self.tail is None:
+            return
+        if self.head is self.tail:
+            self.head = None
+            self.tail = None
+            return
+        new_tail = self.tail.prev
+        new_tail.next = None
+        self.tail.prev = None
+        self.tail = new_tail
 ```
 
 **Cache** implementation:
@@ -177,6 +203,8 @@ class Cache(object):
         If the entry is new and the cache is at capacity, removes the oldest entry
         before the new entry is added.
         """
+        if self.MAX_SIZE <= 0:
+            return
         node = self.lookup.get(query)
         if node is not None:
             # Key exists in cache, update the value
@@ -206,7 +234,7 @@ The cache should be updated when:
 
 The most straightforward way to handle these cases is to simply set a max time that a cached entry can stay in the cache before it is updated, usually referred to as time to live (TTL).
 
-Refer to [When to update the cache](https://github.com/donnemartin/system-design-primer#when-to-update-the-cache) for tradeoffs and alternatives.  The approach above describes [cache-aside](https://github.com/donnemartin/system-design-primer#cache-aside).
+Refer to [When to update the cache](../../../README.md#when-to-update-the-cache) for tradeoffs and alternatives.  The approach above describes [cache-aside](../../../README.md#cache-aside).
 
 ## Step 4: Scale the design
 
@@ -218,20 +246,20 @@ Refer to [When to update the cache](https://github.com/donnemartin/system-design
 
 State you would 1) **Benchmark/Load Test**, 2) **Profile** for bottlenecks 3) address bottlenecks while evaluating alternatives and trade-offs, and 4) repeat.  See [Design a system that scales to millions of users on AWS](../scaling_aws/README.md) as a sample on how to iteratively scale the initial design.
 
-It's important to discuss what bottlenecks you might encounter with the initial design and how you might address each of them.  For example, what issues are addressed by adding a **Load Balancer** with multiple **Web Servers**?  **CDN**?  **Master-Slave Replicas**?  What are the alternatives and **Trade-Offs** for each?
+It's important to discuss what bottlenecks you might encounter with the initial design and how you might address each of them.  For example, what issues are addressed by adding a **Load Balancer** with multiple **Web Servers**?  **CDN**?  **Leader-Follower Replicas**?  What are the alternatives and **Trade-Offs** for each?
 
 We'll introduce some components to complete the design and to address scalability issues.  Internal load balancers are not shown to reduce clutter.
 
-*To avoid repeating discussions*, refer to the following [system design topics](https://github.com/donnemartin/system-design-primer#index-of-system-design-topics) for main talking points, tradeoffs, and alternatives:
+*To avoid repeating discussions*, refer to the following [system design topics](../../../README.md#index-of-system-design-topics) for main talking points, tradeoffs, and alternatives:
 
-* [DNS](https://github.com/donnemartin/system-design-primer#domain-name-system)
-* [Load balancer](https://github.com/donnemartin/system-design-primer#load-balancer)
-* [Horizontal scaling](https://github.com/donnemartin/system-design-primer#horizontal-scaling)
-* [Web server (reverse proxy)](https://github.com/donnemartin/system-design-primer#reverse-proxy-web-server)
-* [API server (application layer)](https://github.com/donnemartin/system-design-primer#application-layer)
-* [Cache](https://github.com/donnemartin/system-design-primer#cache)
-* [Consistency patterns](https://github.com/donnemartin/system-design-primer#consistency-patterns)
-* [Availability patterns](https://github.com/donnemartin/system-design-primer#availability-patterns)
+* [DNS](../../../README.md#domain-name-system)
+* [Load balancer](../../../README.md#load-balancer)
+* [Horizontal scaling](../../../README.md#horizontal-scaling)
+* [Web server (reverse proxy)](../../../README.md#reverse-proxy-web-server)
+* [API server (application layer)](../../../README.md#application-layer)
+* [Cache](../../../README.md#cache)
+* [Consistency patterns](../../../README.md#consistency-patterns)
+* [Availability patterns](../../../README.md#availability-patterns)
 
 ### Expanding the Memory Cache to many machines
 
@@ -239,7 +267,7 @@ To handle the heavy request load and the large amount of memory needed, we'll sc
 
 * **Each machine in the cache cluster has its own cache** - Simple, although it will likely result in a low cache hit rate.
 * **Each machine in the cache cluster has a copy of the cache** - Simple, although it is an inefficient use of memory.
-* **The cache is [sharded](https://github.com/donnemartin/system-design-primer#sharding) across all machines in the cache cluster** - More complex, although it is likely the best option.  We could use hashing to determine which machine could have the cached results of a query using `machine = hash(query)`.  We'll likely want to use [consistent hashing](https://github.com/donnemartin/system-design-primer#under-development).
+* **The cache is [sharded](../../../README.md#sharding) across all machines in the cache cluster** - More complex, although it is likely the best option.  We could use hashing to determine which machine could have the cached results of a query using `machine = hash(query)`.  We'll likely want to use [consistent hashing](../../../README.md#consistent-hashing).
 
 ## Additional talking points
 
@@ -247,58 +275,58 @@ To handle the heavy request load and the large amount of memory needed, we'll sc
 
 ### SQL scaling patterns
 
-* [Read replicas](https://github.com/donnemartin/system-design-primer#leader-follower-replication)
-* [Federation](https://github.com/donnemartin/system-design-primer#federation)
-* [Sharding](https://github.com/donnemartin/system-design-primer#sharding)
-* [Denormalization](https://github.com/donnemartin/system-design-primer#denormalization)
-* [SQL Tuning](https://github.com/donnemartin/system-design-primer#sql-tuning)
+* [Read replicas](../../../README.md#leader-follower-replication)
+* [Federation](../../../README.md#federation)
+* [Sharding](../../../README.md#sharding)
+* [Denormalization](../../../README.md#denormalization)
+* [SQL Tuning](../../../README.md#sql-tuning)
 
-#### NoSQL
+### NoSQL
 
-* [Key-value store](https://github.com/donnemartin/system-design-primer#key-value-store)
-* [Document store](https://github.com/donnemartin/system-design-primer#document-store)
-* [Wide column store](https://github.com/donnemartin/system-design-primer#wide-column-store)
-* [Graph database](https://github.com/donnemartin/system-design-primer#graph-database)
-* [SQL vs NoSQL](https://github.com/donnemartin/system-design-primer#sql-or-nosql)
+* [Key-value store](../../../README.md#key-value-store)
+* [Document store](../../../README.md#document-store)
+* [Wide column store](../../../README.md#wide-column-store)
+* [Graph database](../../../README.md#graph-database)
+* [SQL vs NoSQL](../../../README.md#sql-or-nosql)
 
 ### Caching
 
 * Where to cache
-    * [Client caching](https://github.com/donnemartin/system-design-primer#client-caching)
-    * [CDN caching](https://github.com/donnemartin/system-design-primer#cdn-caching)
-    * [Web server caching](https://github.com/donnemartin/system-design-primer#web-server-caching)
-    * [Database caching](https://github.com/donnemartin/system-design-primer#database-caching)
-    * [Application caching](https://github.com/donnemartin/system-design-primer#application-caching)
+    * [Client caching](../../../README.md#client-caching)
+    * [CDN caching](../../../README.md#cdn-caching)
+    * [Web server caching](../../../README.md#web-server-caching)
+    * [Database caching](../../../README.md#database-caching)
+    * [Application caching](../../../README.md#application-caching)
 * What to cache
-    * [Caching at the database query level](https://github.com/donnemartin/system-design-primer#caching-at-the-database-query-level)
-    * [Caching at the object level](https://github.com/donnemartin/system-design-primer#caching-at-the-object-level)
+    * [Caching at the database query level](../../../README.md#caching-at-the-database-query-level)
+    * [Caching at the object level](../../../README.md#caching-at-the-object-level)
 * When to update the cache
-    * [Cache-aside](https://github.com/donnemartin/system-design-primer#cache-aside)
-    * [Write-through](https://github.com/donnemartin/system-design-primer#write-through)
-    * [Write-behind (write-back)](https://github.com/donnemartin/system-design-primer#write-behind-write-back)
-    * [Refresh ahead](https://github.com/donnemartin/system-design-primer#refresh-ahead)
+    * [Cache-aside](../../../README.md#cache-aside)
+    * [Write-through](../../../README.md#write-through)
+    * [Write-behind (write-back)](../../../README.md#write-behind-write-back)
+    * [Refresh ahead](../../../README.md#refresh-ahead)
 
 ### Asynchronism and microservices
 
-* [Message queues](https://github.com/donnemartin/system-design-primer#message-queues)
-* [Task queues](https://github.com/donnemartin/system-design-primer#task-queues)
-* [Back pressure](https://github.com/donnemartin/system-design-primer#back-pressure)
-* [Microservices](https://github.com/donnemartin/system-design-primer#microservices)
+* [Message queues](../../../README.md#message-queues)
+* [Task queues](../../../README.md#task-queues)
+* [Back pressure](../../../README.md#back-pressure)
+* [Microservices](../../../README.md#microservices)
 
 ### Communications
 
 * Discuss tradeoffs:
-    * External communication with clients - [HTTP APIs following REST](https://github.com/donnemartin/system-design-primer#representational-state-transfer-rest)
-    * Internal communications - [RPC](https://github.com/donnemartin/system-design-primer#remote-procedure-call-rpc)
-* [Service discovery](https://github.com/donnemartin/system-design-primer#service-discovery)
+    * External communication with clients - [HTTP APIs following REST](../../../README.md#representational-state-transfer-rest)
+    * Internal communications - [RPC](../../../README.md#remote-procedure-call-rpc)
+* [Service discovery](../../../README.md#service-discovery)
 
 ### Security
 
-Refer to the [security section](https://github.com/donnemartin/system-design-primer#security).
+Refer to the [security section](../../../README.md#security).
 
 ### Latency numbers
 
-See [Latency numbers every programmer should know](https://github.com/donnemartin/system-design-primer#latency-numbers-every-programmer-should-know).
+See [Latency numbers every programmer should know](../../../README.md#latency-numbers-every-programmer-should-know).
 
 ### Ongoing
 
