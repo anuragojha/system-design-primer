@@ -1143,6 +1143,7 @@ Sample data well-suited for NoSQL:
 
 * [Scaling up to your first 10 million users](https://www.youtube.com/watch?v=kKjm4ehYiMs)
 * [SQL vs NoSQL differences](https://www.sitepoint.com/sql-vs-nosql-differences/)
+* [SQL vs. NoSQL Databases: What's the Difference? (IBM)](https://www.ibm.com/think/topics/sql-vs-nosql)
 
 ## Cache
 
