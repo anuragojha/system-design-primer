@@ -855,8 +855,8 @@ A relational database like SQL is a collection of data items organized in tables
 **ACID** is a set of properties of relational database [transactions](https://en.wikipedia.org/wiki/Database_transaction).
 
 * **Atomicity** - Each transaction is all or nothing
-* **Consistency** - Any transaction will bring the database from one valid state to another
-* **Isolation** - Executing transactions concurrently has the same results as if the transactions were executed serially
+* **Consistency** - Any transaction preserves database invariants and constraints, bringing the database from one valid state to another (distinct from CAP linearizability)
+* **Isolation** - Controls how concurrent transactions observe each other's changes (full serializability matches serial execution; many databases default to weaker levels such as Read Committed or Repeatable Read)
 * **Durability** - Once a transaction has been committed, it will remain so
 
 There are many techniques to scale a relational database: **leader-follower replication**, **leader-leader replication**, **federation**, **sharding**, **denormalization**, and **SQL tuning**.
@@ -1027,7 +1027,7 @@ Benchmarking and profiling might point you to the following optimizations.
 
 ### NoSQL
 
-NoSQL is a collection of data items represented in a **key-value store**, **document store**, **wide column store**, or a **graph database**.  Data is denormalized, and joins are generally done in the application code.  Most NoSQL stores lack true ACID transactions and favor [eventual consistency](#eventual-consistency).
+NoSQL is a collection of data items represented in a **key-value store**, **document store**, **wide column store**, or a **graph database**.  Data is denormalized, and joins are generally done in the application code.  Many early NoSQL stores traded multi-record ACID transactions for horizontal scalability and [eventual consistency](#eventual-consistency), though modern distributed and NoSQL databases (e.g., MongoDB 4+, DynamoDB Transactions, Spanner, CockroachDB) increasingly support ACID transactions.
 
 **BASE** is often used to describe the properties of NoSQL databases as an alternative to [ACID](#relational-database-management-system-rdbms) transactions.  Under the [CAP Theorem](#cap-theorem), BASE systems generally favor availability over strong consistency during network partitions.
 
