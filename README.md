@@ -553,6 +553,8 @@ This topic is further discussed in the [Database](#database) section:
 
 Availability is often quantified by uptime (or downtime) as a percentage of time the service is available.  Availability is generally measured in number of 9s--a service with 99.99% availability is described as having four 9s.
 
+Note: Values below assume a 365.2425-day Gregorian year (average month = 30.4369 days).
+
 #### 99.9% availability - three 9s
 
 | Duration            | Acceptable downtime|
@@ -568,12 +570,12 @@ Availability is often quantified by uptime (or downtime) as a percentage of time
 |---------------------|--------------------|
 | Downtime per year   | 52min 35.7s        |
 | Downtime per month  | 4min 23s             |
-| Downtime per week   | 1min 5s              |
+| Downtime per week   | 1min 0.5s            |
 | Downtime per day    | 8.6s               |
 
 #### Availability in parallel vs in sequence
 
-If a service consists of multiple components prone to failure, the service's overall availability depends on whether the components are in sequence or in parallel.
+If a service consists of multiple components prone to failure (assuming independent component failures), the service's overall availability depends on whether the components are in sequence or in parallel.
 
 ###### In sequence
 
