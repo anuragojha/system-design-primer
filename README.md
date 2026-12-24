@@ -161,6 +161,7 @@ Review the [Contributing Guidelines](CONTRIBUTING.md).
 * [Asynchronism](#asynchronism)
     * [Message queues](#message-queues)
     * [Task queues](#task-queues)
+    * [Idempotent operations](#idempotent-operations)
     * [Back pressure](#back-pressure)
 * [Communication](#communication)
     * [Transmission control protocol (TCP)](#transmission-control-protocol-tcp)
@@ -1371,6 +1372,12 @@ Task queues receive tasks and their related data, run them, then deliver their r
 ### Back pressure
 
 If queues start to grow significantly, the queue size can become larger than memory, resulting in cache misses, disk reads, and even slower performance.  [Back pressure](http://mechanical-sympathy.blogspot.com/2012/05/apply-back-pressure-when-overloaded.html) can help by limiting the queue size, thereby maintaining a high throughput rate and good response times for jobs already in the queue.  Once the queue fills up, clients get a server busy or HTTP 503 status code to try again later.  Clients can retry the request at a later time, perhaps with [exponential backoff](https://en.wikipedia.org/wiki/Exponential_backoff).
+
+### Idempotent operations
+
+Designing operations to be [idempotent](https://en.wikipedia.org/wiki/Idempotence#Computer_science_meaning) (safe to apply multiple times without changing the outcome beyond the first execution) is essential when using message or task queues that provide *at-least-once* delivery—common in distributed and multi-region systems where deduplication adds coordination cost. Examples include idempotency keys, conditional writes, or unique constraints.
+
+**[Google Cloud Pub/Sub](https://cloud.google.com/pubsub)** defaults to *at-least-once* delivery; optional [exactly-once delivery](https://docs.cloud.google.com/pubsub/docs/exactly-once-delivery) is available within a single cloud region for pull subscriptions (including StreamingPull, not push or export subscriptions).
 
 ### Disadvantage(s): asynchronism
 
