@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from mrjob.job import MRJob
+from mrjob.step import MRStep
 
 
 class SpendingByCategory(MRJob):
@@ -31,9 +32,9 @@ class SpendingByCategory(MRJob):
         (2016-01, gas), 50
         """
         timestamp, category, amount = line.split('\t')
-        period = self. extract_year_month(timestamp)
+        period = self.extract_year_month(timestamp)
         if period == self.current_year_month():
-            yield (period, category), amount
+            yield (period, category), float(amount)
 
     def reducer(self, key, values):
         """Sum values for each key.
@@ -43,13 +44,13 @@ class SpendingByCategory(MRJob):
         """
         total = sum(values)
         self.handle_budget_notifications(key, total)
-        yield key, sum(values)
+        yield key, total
 
     def steps(self):
         """Run the map and reduce steps."""
         return [
-            self.mr(mapper=self.mapper,
-                    reducer=self.reducer)
+            MRStep(mapper=self.mapper,
+                   reducer=self.reducer)
         ]
 
 
