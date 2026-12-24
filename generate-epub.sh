@@ -36,16 +36,27 @@ generate () {
 
 # Check if dependencies exist
 check_dependencies () {
+  local i=0
   for dependency in "${dependencies[@]}"
   do
-    if ! [ -x "$(command -v $dependency)" ]; then
+    if ! [ -x "$(command -v "$dependency")" ]; then
       echo "Error: $dependency is not installed." >&2
       exit 1
+    else
+      local requiredver="${dependencies_minimum_version[i]}"
+      local currentver="$($dependency --version | head -1 | cut -d ' ' -f 2)"
+      if [ "$(printf '%s
+' "$requiredver" "$currentver" | sort -V | head -n1)" != "$requiredver" ]; then
+        echo "Error: $dependency version must be >= ${requiredver} (found ${currentver})." >&2
+        exit 1
+      fi
     fi
+    i=$((i + 1))
   done
 }
 
 dependencies=("pandoc")
+dependencies_minimum_version=("2.3")
 
 check_dependencies
 generate_with_solutions
