@@ -1664,10 +1664,10 @@ Notes
 1 ms = 10^-3 seconds = 1,000 μs = 1,000,000 ns
 ```
 
-Handy metrics based on numbers above:
+Handy metrics derived from the sequential transfer times above (note: throughput cannot in general be computed from latency alone, especially for small transfers or concurrent workloads):
 
-* Read sequentially from HDD at 30 MB/s
-* Read sequentially from 1 Gbps Ethernet at 100 MB/s
+* Read sequentially from HDD at ~33 MB/s (rounded to 30 MB/s above)
+* Read sequentially from 1 Gbps Ethernet at ~100 MB/s usable (125 MB/s theoretical max)
 * Read sequentially from SSD at 1 GB/s
 * Read sequentially from main memory at 4 GB/s
 * 6-7 world-wide round trips per second
