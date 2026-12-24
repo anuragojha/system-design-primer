@@ -1559,20 +1559,48 @@ REST is focused on exposing data.  It minimizes the coupling between client/serv
 
 ## Security
 
-This section could use some updates.  Consider [contributing](#contributing)!
+Security is often about trading speed or convenience against risk and impact. To make the right tradeoffs, identify what can go wrong and the impact of each threat—a practice known as [threat modeling](https://en.wikipedia.org/wiki/Threat_model).
 
-Security is a broad topic.  Unless you have considerable experience, a security background, or are applying for a position that requires knowledge of security, you probably won't need to know more than the basics:
+Core principles include the principle of [least privilege](https://en.wikipedia.org/wiki/Principle_of_least_privilege) and the basics below:
 
-* Encrypt in transit and at rest.
-* Sanitize all user inputs or any input parameters exposed to user to prevent [XSS](https://en.wikipedia.org/wiki/Cross-site_scripting) and [SQL injection](https://en.wikipedia.org/wiki/SQL_injection).
-* Use parameterized queries to prevent SQL injection.
-* Use the principle of [least privilege](https://en.wikipedia.org/wiki/Principle_of_least_privilege).
+### Secure input handling
+
+Prevents [XSS](https://en.wikipedia.org/wiki/Cross-site_scripting), [SQL injection](https://en.wikipedia.org/wiki/SQL_injection), [directory traversal](https://en.wikipedia.org/wiki/Directory_traversal_attack), [buffer overflow](https://en.wikipedia.org/wiki/Buffer_overflow)/over-read (e.g., [Heartbleed](https://en.wikipedia.org/wiki/Heartbleed)), and data corruption.
+
+* Enforce bounds checking (min/max values, list sizes, string lengths).
+* Use schema and domain-specific validation (prefer allowlisting over denylisting; avoid overly broad regexes that risk ReDoS).
+* Use [parameterized SQL queries](https://en.wikipedia.org/wiki/SQL_injection#Parameterized_statements) whenever queries include user input.
+
+### Secure output handling
+
+Prevents [XSS](https://en.wikipedia.org/wiki/Cross-site_scripting), information disclosure, and denial of service.
+
+* Apply context-aware output encoding/escaping before inserting untrusted data into HTML ([OWASP XSS Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html)).
+* Return bounded-length error messages; do not expose stack traces.
+
+### Protect data in transit
+
+Prevents [man-in-the-middle attacks](https://en.wikipedia.org/wiki/Man-in-the-middle_attack) (e.g., [POODLE](https://en.wikipedia.org/wiki/POODLE)), eavesdropping, and [session hijacking](https://en.wikipedia.org/wiki/Session_hijacking).
+
+* Use HTTPS with a valid [TLS/SSL server certificate](https://en.wikipedia.org/wiki/Public_key_certificate#TLS.2FSSL_server_certificate) from a [certificate authority](https://en.wikipedia.org/wiki/Certificate_authority).
+* [Configure TLS](https://en.wikipedia.org/wiki/Transport_Layer_Security#Websites) to disable deprecated protocol versions and weak [cipher suites](https://en.wikipedia.org/wiki/Cipher_suite), and verify with [SSL Labs](https://www.ssllabs.com/ssltest/).
+* Use HTTPS for internal service-to-service traffic where sensitive data traverses untrusted networks.
+* Set [`Secure` cookies](https://en.wikipedia.org/wiki/Secure_cookies) (alongside `HttpOnly` and `SameSite`), and avoid putting sensitive data in URLs (URLs are logged in browser history and server logs).
+
+### Protect data at rest
+
+Prevents unauthorized disclosure if storage or backups are compromised.
+
+* Encrypt sensitive data on disk and in backups using vetted [cryptography libraries](https://en.wikipedia.org/wiki/Comparison_of_cryptography_libraries).
+* Hash passwords with a slow, salted KDF (e.g., Argon2 or bcrypt).
 
 ### Source(s) and further reading
 
 * [API security checklist](https://github.com/shieldfy/API-Security-Checklist)
 * [Security guide for developers](https://github.com/FallibleInc/security-guide-for-developers)
-* [OWASP top ten](https://www.owasp.org/index.php/OWASP_Top_Ten_Cheat_Sheet)
+* [Basics of Web Application Security](https://martinfowler.com/articles/web-security-basics.html)
+* [OWASP Top Ten](https://owasp.org/projects/top-ten)
+* [OWASP XSS Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html)
 
 ## Appendix
 
