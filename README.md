@@ -1460,6 +1460,7 @@ Use UDP over TCP when:
 * [Transmission control protocol](https://en.wikipedia.org/wiki/Transmission_Control_Protocol)
 * [User datagram protocol](https://en.wikipedia.org/wiki/User_Datagram_Protocol)
 * [Scaling memcache at Facebook](http://www.cs.bu.edu/~jappavoo/jappavoo.github.com/451/papers/memcache-fb.pdf)
+* [What every developer should know about TCP](https://robertovitillo.com/what-every-developer-should-know-about-tcp/)
 
 ### Remote procedure call (RPC)
 
