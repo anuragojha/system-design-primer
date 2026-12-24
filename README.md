@@ -392,6 +392,7 @@ First, you'll need a basic understanding of common principles, learning about wh
     * Load balancing
     * Database replication
     * Database partitioning
+* Newer companion lecture: [CS50W Lecture 8 - Scalability and Security](https://www.youtube.com/watch?v=6PWTxRGh_dk) (adds autoscaling, HTTPS, public-key cryptography, XSS, and CSRF)
 
 ### Step 2: Review the scalability article
 
