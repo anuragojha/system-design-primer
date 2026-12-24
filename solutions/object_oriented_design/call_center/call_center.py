@@ -12,11 +12,14 @@ class Rank(Enum):
 
 class Employee(metaclass=ABCMeta):
 
-    def __init__(self, employee_id, name, rank, call_center):
+    def __init__(self, employee_id, name, rank, call_center=None):
         self.employee_id = employee_id
         self.name = name
         self.rank = rank
         self.call = None
+        self.call_center = call_center
+
+    def set_call_center(self, call_center):
         self.call_center = call_center
 
     def take_call(self, call):
@@ -27,7 +30,10 @@ class Employee(metaclass=ABCMeta):
 
     def complete_call(self):
         self.call.state = CallState.COMPLETE
-        self.call_center.notify_call_completed(self.call)
+        call = self.call
+        self.call = None
+        assert self.call_center is not None
+        self.call_center.notify_call_completed(call)
 
     @abstractmethod
     def escalate_call(self):
@@ -37,33 +43,34 @@ class Employee(metaclass=ABCMeta):
         self.call.state = CallState.READY
         call = self.call
         self.call = None
+        assert self.call_center is not None
         self.call_center.notify_call_escalated(call)
 
 
 class Operator(Employee):
 
-    def __init__(self, employee_id, name):
-        super(Operator, self).__init__(employee_id, name, Rank.OPERATOR)
+    def __init__(self, employee_id, name, call_center=None):
+        super(Operator, self).__init__(employee_id, name, Rank.OPERATOR, call_center)
 
     def escalate_call(self):
-        self.call.level = Rank.SUPERVISOR
+        self.call.rank = Rank.SUPERVISOR
         self._escalate_call()
 
 
 class Supervisor(Employee):
 
-    def __init__(self, employee_id, name):
-        super(Operator, self).__init__(employee_id, name, Rank.SUPERVISOR)
+    def __init__(self, employee_id, name, call_center=None):
+        super(Supervisor, self).__init__(employee_id, name, Rank.SUPERVISOR, call_center)
 
     def escalate_call(self):
-        self.call.level = Rank.DIRECTOR
+        self.call.rank = Rank.DIRECTOR
         self._escalate_call()
 
 
 class Director(Employee):
 
-    def __init__(self, employee_id, name):
-        super(Operator, self).__init__(employee_id, name, Rank.DIRECTOR)
+    def __init__(self, employee_id, name, call_center=None):
+        super(Director, self).__init__(employee_id, name, Rank.DIRECTOR, call_center)
 
     def escalate_call(self):
         raise NotImplementedError('Directors must be able to handle any call')
@@ -87,10 +94,23 @@ class Call(object):
 class CallCenter(object):
 
     def __init__(self, operators, supervisors, directors):
-        self.operators = operators
-        self.supervisors = supervisors
-        self.directors = directors
+        self.operators = list(operators)
+        self.supervisors = list(supervisors)
+        self.directors = list(directors)
         self.queued_calls = deque()
+        for employee in self.operators + self.supervisors + self.directors:
+            employee.set_call_center(self)
+
+    def add_employee(self, employee):
+        employee.set_call_center(self)
+        if employee.rank == Rank.OPERATOR:
+            self.operators.append(employee)
+        elif employee.rank == Rank.SUPERVISOR:
+            self.supervisors.append(employee)
+        elif employee.rank == Rank.DIRECTOR:
+            self.directors.append(employee)
+        else:
+            raise ValueError('Invalid employee rank: {}'.format(employee.rank))
 
     def dispatch_call(self, call):
         if call.rank not in (Rank.OPERATOR, Rank.SUPERVISOR, Rank.DIRECTOR):
@@ -98,9 +118,9 @@ class CallCenter(object):
         employee = None
         if call.rank == Rank.OPERATOR:
             employee = self._dispatch_call(call, self.operators)
-        if call.rank == Rank.SUPERVISOR or employee is None:
+        if call.rank in (Rank.OPERATOR, Rank.SUPERVISOR) and employee is None:
             employee = self._dispatch_call(call, self.supervisors)
-        if call.rank == Rank.DIRECTOR or employee is None:
+        if employee is None:
             employee = self._dispatch_call(call, self.directors)
         if employee is None:
             self.queued_calls.append(call)
