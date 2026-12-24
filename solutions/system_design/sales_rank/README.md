@@ -1,6 +1,6 @@
 # Design Amazon's sales rank by category feature
 
-*Note: This document links directly to relevant areas found in the [system design topics](https://github.com/donnemartin/system-design-primer#index-of-system-design-topics) to avoid duplication.  Refer to the linked content for general talking points, tradeoffs, and alternatives.*
+*Note: This document links directly to relevant areas found in the [system design topics](../../../README.md#index-of-system-design-topics) to avoid duplication.  Refer to the linked content for general talking points, tradeoffs, and alternatives.*
 
 ## Step 1: Outline use cases and constraints
 
@@ -12,7 +12,7 @@ Without an interviewer to address clarifying questions, we'll define some use ca
 
 ### Use cases
 
-#### We'll scope the problem to handle only the following use case
+#### We'll scope the problem to handle only the following use cases
 
 * **Service** calculates the past week's most popular products by category
 * **User** views the past week's most popular products by category
@@ -95,14 +95,18 @@ t5          product4    category1      1        5.00         5            6
 ...
 ```
 
-The **Sales Rank Service** could use **MapReduce**, using the **Sales API** server log files as input and writing the results to an aggregate table `sales_rank` in a **SQL Database**.  We should discuss the [use cases and tradeoffs between choosing SQL or NoSQL](https://github.com/donnemartin/system-design-primer#sql-or-nosql).
+The **Sales Rank Service** could use **MapReduce**, using the **Sales API** server log files as input and writing the results to an aggregate table `sales_rank` in a **SQL Database**.  We should discuss the [use cases and tradeoffs between choosing SQL or NoSQL](../../../README.md#sql-or-nosql).
 
 We'll use a multi-step **MapReduce**:
 
-* **Step 1** - Transform the data to `(category, product_id), sum(quantity)`
+* **Step 1** - Transform the data to `(category_id, product_id), sum(quantity)`
 * **Step 2** - Perform a distributed sort
 
 ```python
+from mrjob.job import MRJob
+from mrjob.step import MRStep
+
+
 class SalesRanker(MRJob):
 
     def within_past_week(self, timestamp):
@@ -138,32 +142,34 @@ class SalesRanker(MRJob):
         yield key, sum(values)
 
     def mapper_sort(self, key, value):
-        """Construct key to ensure proper sorting.
+        """Construct zero-padded key to ensure proper numeric sorting.
 
         Transform key and value to the form:
 
-        (category1, 2), product1
-        (category2, 3), product1
-        (category1, 3), product2
-        (category2, 7), product3
-        (category1, 1), product4
+        (category1, '0000000002'), product1
+        (category2, '0000000003'), product1
+        (category1, '0000000003'), product2
+        (category2, '0000000007'), product3
+        (category1, '0000000001'), product4
 
-        The shuffle/sort step of MapReduce will then do a
-        distributed sort on the keys, resulting in:
+        MapReduce's shuffle/sort phase orders serialized keys
+        lexicographically, so zero-padding quantities ensures multi-digit
+        totals sort numerically:
 
-        (category1, 1), product4
-        (category1, 2), product1
-        (category1, 3), product2
-        (category2, 3), product1
-        (category2, 7), product3
+        (category1, '0000000001'), product4
+        (category1, '0000000002'), product1
+        (category1, '0000000003'), product2
+        (category2, '0000000003'), product1
+        (category2, '0000000007'), product3
         """
         category_id, product_id = key
         quantity = value
-        yield (category_id, quantity), product_id
+        yield (category_id, f'{quantity:010d}'), product_id
 
     def reducer_identity(self, key, values):
+        category_id, quantity = key
         for value in values:
-            yield key, value
+            yield (category_id, int(quantity)), value
 
     def steps(self):
         """Run the map and reduce steps."""
@@ -185,27 +191,28 @@ The result would be the following sorted list, which we could insert into the `s
 (category2, 7), product3
 ```
 
-The `sales_rank` table could have the following structure:
+The `sales_rank` table could have the following structure (replacing or upserting per `(category_id, product_id)` on each hourly refresh, or writing to a staging table and swapping):
 
 ```
-id int NOT NULL AUTO_INCREMENT
+id bigint NOT NULL AUTO_INCREMENT
 category_id int NOT NULL
 total_sold int NOT NULL
-product_id int NOT NULL
+product_id bigint NOT NULL
 PRIMARY KEY(id)
+UNIQUE KEY(category_id, product_id)
 FOREIGN KEY(category_id) REFERENCES Categories(id)
 FOREIGN KEY(product_id) REFERENCES Products(id)
 ```
 
-We'll create an [index](https://github.com/donnemartin/system-design-primer#use-good-indices) on `id `, `category_id`, and `product_id` to speed up lookups (log-time instead of scanning the entire table) and to keep the data in memory.  Reading 1 MB sequentially from memory takes about 250 microseconds, while reading from SSD takes 4x and from disk takes 80x longer.<sup><a href=https://github.com/donnemartin/system-design-primer#latency-numbers-every-programmer-should-know>1</a></sup>
+Setting `id` as the primary key already creates a unique index on `id`.  We'll create a composite [index](../../../README.md#use-good-indices) on `(category_id, total_sold)` to serve top-selling lookups in descending `total_sold` order without scanning or sorting the entire category, plus an index on `product_id` for foreign-key lookups, keeping the active index pages in memory.  Reading 1 MB sequentially from memory takes about 250 microseconds, while reading from SSD takes 4x and from disk takes 80x longer.<sup><a href="../../../README.md#latency-numbers-every-programmer-should-know">1</a></sup>
 
 ### Use case: User views the past week's most popular products by category
 
-* The **Client** sends a request to the **Web Server**, running as a [reverse proxy](https://github.com/donnemartin/system-design-primer#reverse-proxy-web-server)
+* The **Client** sends a request to the **Web Server**, running as a [reverse proxy](../../../README.md#reverse-proxy-web-server)
 * The **Web Server** forwards the request to the **Read API** server
 * The **Read API** server reads from the **SQL Database** `sales_rank` table
 
-We'll use a public [**REST API**](https://github.com/donnemartin/system-design-primer#representational-state-transfer-rest):
+We'll use a public [**REST API**](../../../README.md#representational-state-transfer-rest):
 
 ```
 $ curl https://amazon.com/api/v1/popular?category_id=1234
@@ -213,7 +220,7 @@ $ curl https://amazon.com/api/v1/popular?category_id=1234
 
 Response:
 
-```
+```json
 [
     {
         "id": "100",
@@ -236,7 +243,7 @@ Response:
 ]
 ```
 
-For internal communications, we could use [Remote Procedure Calls](https://github.com/donnemartin/system-design-primer#remote-procedure-call-rpc).
+For internal communications, we could use [Remote Procedure Calls](../../../README.md#remote-procedure-call-rpc).
 
 ## Step 4: Scale the design
 
@@ -248,28 +255,26 @@ For internal communications, we could use [Remote Procedure Calls](https://githu
 
 State you would 1) **Benchmark/Load Test**, 2) **Profile** for bottlenecks 3) address bottlenecks while evaluating alternatives and trade-offs, and 4) repeat.  See [Design a system that scales to millions of users on AWS](../scaling_aws/README.md) as a sample on how to iteratively scale the initial design.
 
-It's important to discuss what bottlenecks you might encounter with the initial design and how you might address each of them.  For example, what issues are addressed by adding a **Load Balancer** with multiple **Web Servers**?  **CDN**?  **Master-Slave Replicas**?  What are the alternatives and **Trade-Offs** for each?
+It's important to discuss what bottlenecks you might encounter with the initial design and how you might address each of them.  For example, what issues are addressed by adding a **Load Balancer** with multiple **Web Servers**?  **CDN**?  **Leader-Follower Replicas**?  What are the alternatives and **Trade-Offs** for each?
 
 We'll introduce some components to complete the design and to address scalability issues.  Internal load balancers are not shown to reduce clutter.
 
-*To avoid repeating discussions*, refer to the following [system design topics](https://github.com/donnemartin/system-design-primer#index-of-system-design-topics) for main talking points, tradeoffs, and alternatives:
+*To avoid repeating discussions*, refer to the following [system design topics](../../../README.md#index-of-system-design-topics) for main talking points, tradeoffs, and alternatives:
 
-* [DNS](https://github.com/donnemartin/system-design-primer#domain-name-system)
-* [CDN](https://github.com/donnemartin/system-design-primer#content-delivery-network)
-* [Load balancer](https://github.com/donnemartin/system-design-primer#load-balancer)
-* [Horizontal scaling](https://github.com/donnemartin/system-design-primer#horizontal-scaling)
-* [Web server (reverse proxy)](https://github.com/donnemartin/system-design-primer#reverse-proxy-web-server)
-* [API server (application layer)](https://github.com/donnemartin/system-design-primer#application-layer)
-* [Cache](https://github.com/donnemartin/system-design-primer#cache)
-* [Relational database management system (RDBMS)](https://github.com/donnemartin/system-design-primer#relational-database-management-system-rdbms)
-* [SQL write master-slave failover](https://github.com/donnemartin/system-design-primer#fail-over)
-* [Master-slave replication](https://github.com/donnemartin/system-design-primer#leader-follower-replication)
-* [Consistency patterns](https://github.com/donnemartin/system-design-primer#consistency-patterns)
-* [Availability patterns](https://github.com/donnemartin/system-design-primer#availability-patterns)
+* [DNS](../../../README.md#domain-name-system)
+* [CDN](../../../README.md#content-delivery-network)
+* [Load balancer](../../../README.md#load-balancer)
+* [Horizontal scaling](../../../README.md#horizontal-scaling)
+* [Web server (reverse proxy)](../../../README.md#reverse-proxy-web-server)
+* [API server (application layer)](../../../README.md#application-layer)
+* [Cache](../../../README.md#cache)
+* [Relational database management system (RDBMS)](../../../README.md#relational-database-management-system-rdbms)
+* [SQL write leader-follower failover](../../../README.md#fail-over)
+* [Leader-follower replication](../../../README.md#leader-follower-replication)
+* [Consistency patterns](../../../README.md#consistency-patterns)
+* [Availability patterns](../../../README.md#availability-patterns)
 
-The **Analytics Database** could use a data warehousing solution such as Amazon Redshift or Google BigQuery.
-
-We might only want to store a limited time period of data in the database, while storing the rest in a data warehouse or in an **Object Store**.  An **Object Store** such as Amazon S3 can comfortably handle the constraint of 40 GB of new content per month.
+Instead of keeping historical transaction data in the **SQL Database**, we could archive older logs to a data warehousing solution (an **Analytics Database** such as Amazon Redshift or Google BigQuery) or an **Object Store**.  An **Object Store** such as Amazon S3 can comfortably handle the constraint of 40 GB of new content per month.  Note that when the **Sales Rank Service** writes refreshed `sales_rank` aggregates to SQL, writes must go to the **SQL Write Master-Slave** primary (which replicates to **SQL Read Replicas**), rather than writing directly to read-only **SQL Read Replicas**.
 
 To address the 40,000 *average* read requests per second (higher at peak), traffic for popular content (and their sales rank) should be handled by the **Memory Cache** instead of the database.  The **Memory Cache** is also useful for handling the unevenly distributed traffic and traffic spikes.  With the large volume of reads, the **SQL Read Replicas** might not be able to handle the cache misses.  We'll probably need to employ additional SQL scaling patterns.
 
@@ -277,10 +282,10 @@ To address the 40,000 *average* read requests per second (higher at peak), traff
 
 SQL scaling patterns include:
 
-* [Federation](https://github.com/donnemartin/system-design-primer#federation)
-* [Sharding](https://github.com/donnemartin/system-design-primer#sharding)
-* [Denormalization](https://github.com/donnemartin/system-design-primer#denormalization)
-* [SQL Tuning](https://github.com/donnemartin/system-design-primer#sql-tuning)
+* [Federation](../../../README.md#federation)
+* [Sharding](../../../README.md#sharding)
+* [Denormalization](../../../README.md#denormalization)
+* [SQL Tuning](../../../README.md#sql-tuning)
 
 We should also consider moving some data to a **NoSQL Database**.
 
@@ -288,52 +293,52 @@ We should also consider moving some data to a **NoSQL Database**.
 
 > Additional topics to dive into, depending on the problem scope and time remaining.
 
-#### NoSQL
+### NoSQL
 
-* [Key-value store](https://github.com/donnemartin/system-design-primer#key-value-store)
-* [Document store](https://github.com/donnemartin/system-design-primer#document-store)
-* [Wide column store](https://github.com/donnemartin/system-design-primer#wide-column-store)
-* [Graph database](https://github.com/donnemartin/system-design-primer#graph-database)
-* [SQL vs NoSQL](https://github.com/donnemartin/system-design-primer#sql-or-nosql)
+* [Key-value store](../../../README.md#key-value-store)
+* [Document store](../../../README.md#document-store)
+* [Wide column store](../../../README.md#wide-column-store)
+* [Graph database](../../../README.md#graph-database)
+* [SQL vs NoSQL](../../../README.md#sql-or-nosql)
 
 ### Caching
 
 * Where to cache
-    * [Client caching](https://github.com/donnemartin/system-design-primer#client-caching)
-    * [CDN caching](https://github.com/donnemartin/system-design-primer#cdn-caching)
-    * [Web server caching](https://github.com/donnemartin/system-design-primer#web-server-caching)
-    * [Database caching](https://github.com/donnemartin/system-design-primer#database-caching)
-    * [Application caching](https://github.com/donnemartin/system-design-primer#application-caching)
+    * [Client caching](../../../README.md#client-caching)
+    * [CDN caching](../../../README.md#cdn-caching)
+    * [Web server caching](../../../README.md#web-server-caching)
+    * [Database caching](../../../README.md#database-caching)
+    * [Application caching](../../../README.md#application-caching)
 * What to cache
-    * [Caching at the database query level](https://github.com/donnemartin/system-design-primer#caching-at-the-database-query-level)
-    * [Caching at the object level](https://github.com/donnemartin/system-design-primer#caching-at-the-object-level)
+    * [Caching at the database query level](../../../README.md#caching-at-the-database-query-level)
+    * [Caching at the object level](../../../README.md#caching-at-the-object-level)
 * When to update the cache
-    * [Cache-aside](https://github.com/donnemartin/system-design-primer#cache-aside)
-    * [Write-through](https://github.com/donnemartin/system-design-primer#write-through)
-    * [Write-behind (write-back)](https://github.com/donnemartin/system-design-primer#write-behind-write-back)
-    * [Refresh ahead](https://github.com/donnemartin/system-design-primer#refresh-ahead)
+    * [Cache-aside](../../../README.md#cache-aside)
+    * [Write-through](../../../README.md#write-through)
+    * [Write-behind (write-back)](../../../README.md#write-behind-write-back)
+    * [Refresh ahead](../../../README.md#refresh-ahead)
 
 ### Asynchronism and microservices
 
-* [Message queues](https://github.com/donnemartin/system-design-primer#message-queues)
-* [Task queues](https://github.com/donnemartin/system-design-primer#task-queues)
-* [Back pressure](https://github.com/donnemartin/system-design-primer#back-pressure)
-* [Microservices](https://github.com/donnemartin/system-design-primer#microservices)
+* [Message queues](../../../README.md#message-queues)
+* [Task queues](../../../README.md#task-queues)
+* [Back pressure](../../../README.md#back-pressure)
+* [Microservices](../../../README.md#microservices)
 
 ### Communications
 
 * Discuss tradeoffs:
-    * External communication with clients - [HTTP APIs following REST](https://github.com/donnemartin/system-design-primer#representational-state-transfer-rest)
-    * Internal communications - [RPC](https://github.com/donnemartin/system-design-primer#remote-procedure-call-rpc)
-* [Service discovery](https://github.com/donnemartin/system-design-primer#service-discovery)
+    * External communication with clients - [HTTP APIs following REST](../../../README.md#representational-state-transfer-rest)
+    * Internal communications - [RPC](../../../README.md#remote-procedure-call-rpc)
+* [Service discovery](../../../README.md#service-discovery)
 
 ### Security
 
-Refer to the [security section](https://github.com/donnemartin/system-design-primer#security).
+Refer to the [security section](../../../README.md#security).
 
 ### Latency numbers
 
-See [Latency numbers every programmer should know](https://github.com/donnemartin/system-design-primer#latency-numbers-every-programmer-should-know).
+See [Latency numbers every programmer should know](../../../README.md#latency-numbers-every-programmer-should-know).
 
 ### Ongoing
 

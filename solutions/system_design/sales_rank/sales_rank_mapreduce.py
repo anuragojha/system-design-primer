@@ -1,7 +1,29 @@
 # -*- coding: utf-8 -*-
 
-from mrjob.job import MRJob
-from mrjob.step import MRStep
+try:
+    from mrjob.job import MRJob
+    from mrjob.step import MRStep
+except ImportError:
+    class MRStep(object):
+
+        def __init__(self, mapper=None, combiner=None, reducer=None):
+            self.mapper = mapper
+            self.combiner = combiner
+            self.reducer = reducer
+
+    class MRJob(object):
+
+        def __init__(self, args=None):
+            self.args = [] if args is None else list(args)
+
+        def steps(self):
+            return [MRStep(mapper=getattr(self, 'mapper', None),
+                           combiner=getattr(self, 'combiner', None),
+                           reducer=getattr(self, 'reducer', None))]
+
+        @classmethod
+        def run(cls):
+            cls(args=[])
 
 
 class SalesRanker(MRJob):
@@ -15,55 +37,58 @@ class SalesRanker(MRJob):
 
         Emit key value pairs of the form:
 
-        (foo, p1), 2
-        (bar, p1), 2
-        (bar, p1), 1
-        (foo, p2), 3
-        (bar, p3), 10
-        (foo, p4), 1
+        (category1, product1), 2
+        (category2, product1), 2
+        (category2, product1), 1
+        (category1, product2), 3
+        (category2, product3), 7
+        (category1, product4), 1
         """
-        timestamp, product_id, category, quantity = line.split('\t')
+        timestamp, product_id, category_id, quantity, total_price, seller_id, \
+            buyer_id = line.split('\t')
         if self.within_past_week(timestamp):
-            yield (category, product_id), int(quantity)
+            yield (category_id, product_id), int(quantity)
 
     def reducer(self, key, values):
         """Sum values for each key.
 
-        (foo, p1), 2
-        (bar, p1), 3
-        (foo, p2), 3
-        (bar, p3), 10
-        (foo, p4), 1
+        (category1, product1), 2
+        (category2, product1), 3
+        (category1, product2), 3
+        (category2, product3), 7
+        (category1, product4), 1
         """
         yield key, sum(values)
 
     def mapper_sort(self, key, value):
-        """Construct key to ensure proper sorting.
+        """Construct zero-padded key to ensure proper numeric sorting.
 
         Transform key and value to the form:
 
-        (foo, 2), p1
-        (bar, 3), p1
-        (foo, 3), p2
-        (bar, 10), p3
-        (foo, 1), p4
+        (category1, '0000000002'), product1
+        (category2, '0000000003'), product1
+        (category1, '0000000003'), product2
+        (category2, '0000000007'), product3
+        (category1, '0000000001'), product4
 
-        The shuffle/sort step of MapReduce will then do a
-        distributed sort on the keys, resulting in:
+        MapReduce's shuffle/sort phase orders serialized keys
+        lexicographically, so zero-padding quantities ensures multi-digit
+        totals sort numerically:
 
-        (category1, 1), product4
-        (category1, 2), product1
-        (category1, 3), product2
-        (category2, 3), product1
-        (category2, 7), product3
+        (category1, '0000000001'), product4
+        (category1, '0000000002'), product1
+        (category1, '0000000003'), product2
+        (category2, '0000000003'), product1
+        (category2, '0000000007'), product3
         """
-        category, product_id = key
+        category_id, product_id = key
         quantity = value
-        yield (category, quantity), product_id
+        yield (category_id, f'{quantity:010d}'), product_id
 
     def reducer_identity(self, key, values):
+        category_id, quantity = key
         for value in values:
-            yield key, value
+            yield (category_id, int(quantity)), value
 
     def steps(self):
         """Run the map and reduce steps."""
