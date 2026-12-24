@@ -131,19 +131,23 @@ To generate the unique url, we could:
     * The following [Base 62 pseudocode](http://stackoverflow.com/questions/742013/how-to-code-a-url-shortener) runs in O(k) time where k is the number of digits = 7:
 
 ```python
+ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
+
 def base_encode(num, base=62):
+    if num == 0:
+        return ALPHABET[0]
     digits = []
-    while num > 0
-      remainder = modulo(num, base)
-      digits.push(remainder)
-      num = divide(num, base)
-    digits = digits.reverse
+    while num > 0:
+        num, remainder = divmod(num, base)
+        digits.append(ALPHABET[remainder])
+    digits.reverse()
+    return ''.join(digits)
 ```
 
-* Take the first 7 characters of the output, which results in 62^7 possible values and should be sufficient to handle our constraint of 360 million shortlinks in 3 years:
+* Take the first 7 characters of the output, which results in 62^7 possible values and should be sufficient to handle our constraint of 360 million shortlinks in 3 years (converting the MD5 hex digest to an integer first):
 
 ```python
-url = base_encode(md5(ip_address+timestamp))[:URL_LENGTH]
+url = base_encode(int(md5((ip_address + timestamp).encode()).hexdigest(), 16))[:URL_LENGTH]
 ```
 
 We'll use a public [**REST API**](https://github.com/donnemartin/system-design-primer#representational-state-transfer-rest):
