@@ -1452,6 +1452,7 @@ TCP is useful for applications that require high reliability but are less time c
 Use TCP over UDP when:
 
 * You need all the data to arrive intact
+* You need data to arrive in order
 * You want to automatically make a best estimate use of the network throughput
 
 ### User datagram protocol (UDP)
@@ -1473,6 +1474,7 @@ Use UDP over TCP when:
 * You need the lowest latency
 * Late data is worse than loss of data
 * You want to implement your own error correction
+* You can accept lost or out-of-order delivery
 
 #### Source(s) and further reading: TCP and UDP
 
