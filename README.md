@@ -1117,7 +1117,7 @@ Graph databases offer high performance for data models with complex relationship
 
 * [Graph database](https://en.wikipedia.org/wiki/Graph_database)
 * [Neo4j](https://neo4j.com/)
-* [FlockDB](https://blog.twitter.com/2010/introducing-flockdb)
+* [FlockDB](https://github.com/twitter-archive/flockdb)
 * [Dgraph](https://docs.dgraph.io/)
 
 #### Source(s) and further reading: NoSQL
