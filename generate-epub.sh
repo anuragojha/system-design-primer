@@ -2,6 +2,8 @@
 
 set -euo pipefail
 
+cd "$(dirname "${BASH_SOURCE[0]}")"
+
 generate_from_stdin() {
   local outfile="$1"
   local language="$2"
@@ -15,17 +17,23 @@ generate_from_stdin() {
 
 generate_with_solutions() (
   local tmpfile
-  tmpfile="$(mktemp /tmp/system-design-primer-epub-generator.XXX)"
+  tmpfile="$(mktemp "${TMPDIR:-/tmp}/system-design-primer-epub-generator.XXXXXX")"
   trap 'rm -f "$tmpfile"' EXIT
 
   cat ./README.md > "$tmpfile"
 
   for dir in ./solutions/system_design/*; do
     case "$dir" in *template*|*__init__.py*) continue;; esac
-    [[ -d "$dir" ]] || continue
-    cat "$dir/README.md" >> "$tmpfile"
-    echo "" >> "$tmpfile"
+    [[ -d "$dir" && -f "$dir/README.md" ]] || continue
+    printf '\n\n' >> "$tmpfile"
+    sed \
+      -e 's|\.\./\.\./\.\./images/|images/|g' \
+      -e 's|\.\./\.\./\.\./README\.md#|#|g' \
+      -e 's|\.\./scaling_aws/README\.md#|#|g' \
+      -e 's|\.\./scaling_aws/README\.md|#design-a-system-that-scales-to-millions-of-users-on-aws|g' \
+      "$dir/README.md" >> "$tmpfile"
   done
+  printf '\n' >> "$tmpfile"
 
   generate_from_stdin 'README.epub' 'en' < "$tmpfile"
 )
@@ -47,8 +55,8 @@ check_dependencies() {
     else
       local requiredver="${dependencies_minimum_version[i]}"
       local currentver
-      currentver="$("$dependency" --version | head -1 | cut -d ' ' -f 2)"
-      if [ "$(printf '%s\n' "$requiredver" "$currentver" | sort -V | head -n1)" != "$requiredver" ]; then
+      currentver="$("$dependency" --version | awk 'NR==1 {val=$2} END {print val}')"
+      if [ "$(printf '%s\n' "$requiredver" "$currentver" | sort -V | awk 'NR==1 {val=$0} END {print val}')" != "$requiredver" ]; then
         echo "Error: $dependency version must be >= ${requiredver} (found ${currentver})." >&2
         exit 1
       fi
