@@ -625,6 +625,7 @@ Services such as [Cloudflare](https://www.cloudflare.com/dns/) and [Route 53](ht
 ### Source(s) and further reading
 
 * [DNS architecture](https://technet.microsoft.com/en-us/library/dd197427(v=ws.10).aspx)
+* [What is DNS?](https://www.cloudflare.com/learning/dns/what-is-dns/)
 * [Wikipedia](https://en.wikipedia.org/wiki/Domain_Name_System)
 * [DNS articles](https://support.dnsimple.com/categories/dns/)
 
