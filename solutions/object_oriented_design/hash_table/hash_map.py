@@ -8,10 +8,14 @@ class Item(object):
 class HashTable(object):
 
     def __init__(self, size):
+        if isinstance(size, bool) or not isinstance(size, int) or size <= 0:
+            raise ValueError('Size must be a positive integer')
         self.size = size
         self.table = [[] for _ in range(self.size)]
 
     def _hash_function(self, key):
+        if not isinstance(key, int) or isinstance(key, bool):
+            raise TypeError('Key must be an integer: {!r}'.format(key))
         return key % self.size
 
     def set(self, key, value):
