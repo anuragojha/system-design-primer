@@ -45,7 +45,7 @@ class Car(Vehicle):
         super().__init__(VehicleSize.COMPACT, license_plate, spot_size=1)
 
     def can_fit_in_spot(self, spot):
-        return spot.size in (VehicleSize.LARGE, VehicleSize.COMPACT)
+        return spot.vehicle_size in (VehicleSize.LARGE, VehicleSize.COMPACT)
 
 
 class Bus(Vehicle):
@@ -54,7 +54,8 @@ class Bus(Vehicle):
         super().__init__(VehicleSize.LARGE, license_plate, spot_size=5)
 
     def can_fit_in_spot(self, spot):
-        return spot.size == VehicleSize.LARGE
+        """Checks if a bus can fit in a single large spot."""
+        return spot.vehicle_size == VehicleSize.LARGE
 
 
 class ParkingLot(object):
@@ -121,5 +122,5 @@ class ParkingSpot(object):
     def park_vehicle(self, vehicle):
         pass
 
-    def remove_vehicle(self):
+    def remove_vehicle(self, vehicle):
         pass
