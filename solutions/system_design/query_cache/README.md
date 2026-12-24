@@ -37,13 +37,13 @@ Without an interviewer to address clarifying questions, we'll define some use ca
 
 **Clarify with your interviewer if you should run back-of-the-envelope usage calculations.**
 
-* Cache stores ordered list of key: query, value: results
+* Cache stores ordered list of key: query, value: results (assuming top 10 results per query)
     * `query` - 50 bytes
-    * `title` - 20 bytes
-    * `snippet` - 200 bytes
-    * Total: 270 bytes
-* 2.7 TB of cache data per month if all 10 billion queries are unique and all are stored
-    * 270 bytes per search * 10 billion searches per month
+    * `title` - 20 bytes (× 10 = 200 bytes)
+    * `snippet` - 200 bytes (× 10 = 2,000 bytes)
+    * Total: 2,250 bytes (50 + 10 × (20 + 200))
+* 22.5 TB of cache data per month if all 10 billion queries are unique and all are stored
+    * 2,250 bytes per search × 10 billion searches per month
     * Assumptions state limited memory, need to determine how to expire contents
 * 4,000 requests per second
 
