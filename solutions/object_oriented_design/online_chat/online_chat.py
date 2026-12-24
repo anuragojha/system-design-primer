@@ -56,27 +56,31 @@ class User(object):
 
 class Chat(metaclass=ABCMeta):
 
-    def __init__(self, chat_id):
+    def __init__(self, chat_id, max_member=None):
         self.chat_id = chat_id
+        self.max_member = max_member
         self.users = []
         self.messages = []
+
+    def add_user(self, user):
+        if self.max_member is not None and len(self.users) >= self.max_member:
+            raise OverflowError('Chat has reached maximum capacity of {}'.format(self.max_member))
+        self.users.append(user)
+
+    def remove_user(self, user):
+        self.users.remove(user)
 
 
 class PrivateChat(Chat):
 
-    def __init__(self, first_user, second_user):
-        super(PrivateChat, self).__init__()
-        self.users.append(first_user)
-        self.users.append(second_user)
+    def __init__(self, chat_id, first_user, second_user):
+        super(PrivateChat, self).__init__(chat_id, max_member=2)
+        self.add_user(first_user)
+        self.add_user(second_user)
 
 
 class GroupChat(Chat):
-
-    def add_user(self, user):
-        pass
-
-    def remove_user(self, user):
-        pass
+    pass
 
 
 class Message(object):
