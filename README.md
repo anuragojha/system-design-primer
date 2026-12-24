@@ -1703,7 +1703,7 @@ Round trip within same datacenter      500,000   ns      500 μs
 Read 1 MB sequentially from SSD*     1,000,000   ns    1,000 μs    1 ms  ~1GB/sec SSD, 4X memory
 HDD seek                            10,000,000   ns   10,000 μs   10 ms  20x datacenter roundtrip
 Read 1 MB sequentially from 1 Gbps  10,000,000   ns   10,000 μs   10 ms  40x memory, 10X SSD
-Read 1 MB sequentially from HDD     30,000,000   ns   30,000 μs   30 ms 120x memory, 30X SSD
+Read 1 MB sequentially from HDD     20,000,000   ns   20,000 μs   20 ms  80x memory, 20X SSD
 Send packet CA->Netherlands->CA    150,000,000   ns  150,000 μs  150 ms
 
 Notes
@@ -1715,7 +1715,7 @@ Notes
 
 Handy metrics derived from the sequential transfer times above (note: throughput cannot in general be computed from latency alone, especially for small transfers or concurrent workloads):
 
-* Read sequentially from HDD at ~33 MB/s (rounded to 30 MB/s above)
+* Read sequentially from HDD at 50 MB/s
 * Read sequentially from 1 Gbps Ethernet at ~100 MB/s usable (125 MB/s theoretical max)
 * Read sequentially from SSD at 1 GB/s
 * Read sequentially from main memory at 4 GB/s
