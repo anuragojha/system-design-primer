@@ -1242,12 +1242,13 @@ The application is responsible for reading and writing from storage.  The cache 
 
 ```python
 def get_user(self, user_id):
-    user = cache.get("user.{0}", user_id)
-    if user is None:
-        user = db.query("SELECT * FROM users WHERE user_id = {0}", user_id)
-        if user is not None:
-            key = "user.{0}".format(user_id)
-            cache.set(key, json.dumps(user))
+    key = "user.{0}".format(user_id)
+    cached = cache.get(key)
+    if cached is not None:
+        return json.loads(cached)
+    user = db.query("SELECT * FROM users WHERE user_id = %s", (user_id,))
+    if user is not None:
+        cache.set(key, json.dumps(user))
     return user
 ```
 
