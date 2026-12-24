@@ -751,6 +751,7 @@ Additional benefits include:
     * Photos
     * Videos
     * Etc
+* **Request aggregation (API gateway pattern)** - Dispatch a single client request to multiple backend services and aggregate the responses to reduce client-server chattiness.
 
 ### Load balancer vs reverse proxy
 
@@ -769,6 +770,7 @@ Additional benefits include:
 * [NGINX architecture](https://www.nginx.com/blog/inside-nginx-how-we-designed-for-performance-scale/)
 * [HAProxy architecture guide](http://www.haproxy.org/download/1.2/doc/architecture.txt)
 * [Wikipedia](https://en.wikipedia.org/wiki/Reverse_proxy)
+* [API gateways (Azure Architecture Center)](https://learn.microsoft.com/en-us/azure/architecture/microservices/design/gateway)
 
 ## Application layer
 
