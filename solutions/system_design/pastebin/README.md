@@ -1,6 +1,6 @@
 # Design Pastebin.com (or Bit.ly)
 
-*Note: This document links directly to relevant areas found in the [system design topics](https://github.com/donnemartin/system-design-primer#index-of-system-design-topics) to avoid duplication.  Refer to the linked content for general talking points, tradeoffs, and alternatives.*
+*Note: This document links directly to relevant areas found in the [system design topics](../../../README.md#index-of-system-design-topics) to avoid duplication.  Refer to the linked content for general talking points, tradeoffs, and alternatives.*
 
 **Design Bit.ly** - is a similar question, except pastebin requires storing the paste contents instead of the original unshortened url.
 
@@ -87,13 +87,13 @@ Handy conversion guide:
 
 ### Use case: User enters a block of text and gets a randomly generated link
 
-We could use a [relational database](https://github.com/donnemartin/system-design-primer#relational-database-management-system-rdbms) as a large hash table, mapping the generated url to a file server and path containing the paste file.
+We could use a [relational database](../../../README.md#relational-database-management-system-rdbms) as a large hash table, mapping the generated url to a file server and path containing the paste file.
 
-Instead of managing a file server, we could use a managed **Object Store** such as Amazon S3 or a [NoSQL document store](https://github.com/donnemartin/system-design-primer#document-store).
+Instead of managing a file server, we could use a managed **Object Store** such as Amazon S3 or a [NoSQL document store](../../../README.md#document-store).
 
-An alternative to a relational database acting as a large hash table, we could use a [NoSQL key-value store](https://github.com/donnemartin/system-design-primer#key-value-store).  We should discuss the [tradeoffs between choosing SQL or NoSQL](https://github.com/donnemartin/system-design-primer#sql-or-nosql).  The following discussion uses the relational database approach.
+An alternative to a relational database acting as a large hash table, we could use a [NoSQL key-value store](../../../README.md#key-value-store).  We should discuss the [tradeoffs between choosing SQL or NoSQL](../../../README.md#sql-or-nosql).  The following discussion uses the relational database approach.
 
-* The **Client** sends a create paste request to the **Web Server**, running as a [reverse proxy](https://github.com/donnemartin/system-design-primer#reverse-proxy-web-server)
+* The **Client** sends a create paste request to the **Web Server**, running as a [reverse proxy](../../../README.md#reverse-proxy-web-server)
 * The **Web Server** forwards the request to the **Write API** server
 * The **Write API** server does the following:
     * Generates a unique url
@@ -110,13 +110,13 @@ The `pastes` table could have the following structure:
 
 ```
 shortlink char(7) NOT NULL
-expiration_length_in_minutes int NOT NULL
+expiration_length_in_minutes int
 created_at datetime NOT NULL
 paste_path varchar(255) NOT NULL
 PRIMARY KEY(shortlink)
 ```
 
-Setting the primary key to be based on the `shortlink` column creates an [index](https://github.com/donnemartin/system-design-primer#use-good-indices) that the database uses to enforce uniqueness. We'll create an additional index on `created_at` to speed up lookups (log-time instead of scanning the entire table) and to keep the data in memory.  Reading 1 MB sequentially from memory takes about 250 microseconds, while reading from SSD takes 4x and from disk takes 80x longer.<sup><a href=https://github.com/donnemartin/system-design-primer#latency-numbers-every-programmer-should-know>1</a></sup>
+Setting the primary key to be based on the `shortlink` column creates an [index](../../../README.md#use-good-indices) that the database uses to enforce uniqueness. We'll create an additional index on `created_at` to speed up lookups (log-time instead of scanning the entire table) and to keep the data in memory.  Reading 1 MB sequentially from memory takes about 250 microseconds, while reading from SSD takes 4x and from disk takes 80x longer.<sup><a href="../../../README.md#latency-numbers-every-programmer-should-know">1</a></sup>
 
 To generate the unique url, we could:
 
@@ -128,12 +128,17 @@ To generate the unique url, we could:
     * Base 62 encodes to `[a-zA-Z0-9]` which works well for urls, eliminating the need for escaping special characters
     * There is only one hash result for the original input and Base 62 is deterministic (no randomness involved)
     * Base 64 is another popular encoding but provides issues for urls because of the additional `+` and `/` characters
-    * The following [Base 62 pseudocode](http://stackoverflow.com/questions/742013/how-to-code-a-url-shortener) runs in O(k) time where k is the number of digits = 7:
+    * The following [Base 62 implementation](https://stackoverflow.com/questions/742013/how-to-code-a-url-shortener) runs in O(k) time where k is the number of digits = 7 when encoding a value modulo `62 ** 7`:
 
 ```python
-ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
+from hashlib import md5
 
-def base_encode(num, base=62):
+ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
+BASE = len(ALPHABET)
+URL_LENGTH = 7
+
+
+def base_encode(num, base=BASE):
     if num == 0:
         return ALPHABET[0]
     digits = []
@@ -144,13 +149,14 @@ def base_encode(num, base=62):
     return ''.join(digits)
 ```
 
-* Take the first 7 characters of the output, which results in 62^7 possible values and should be sufficient to handle our constraint of 360 million shortlinks in 3 years (converting the MD5 hex digest to an integer first):
+* Encode the 128-bit MD5 integer modulo `62 ** 7` and left-pad to 7 characters, which uniformly spans all 62^7 (~3.52 trillion) possible values (modulo bias < 1.1e-26) and easily handles our constraint of 360 million shortlinks in 3 years:
 
 ```python
-url = base_encode(int(md5((ip_address + timestamp).encode()).hexdigest(), 16))[:URL_LENGTH]
+digest_int = int(md5((ip_address + timestamp).encode('utf-8')).hexdigest(), 16)
+url = base_encode(digest_int % (BASE ** URL_LENGTH)).rjust(URL_LENGTH, ALPHABET[0])
 ```
 
-We'll use a public [**REST API**](https://github.com/donnemartin/system-design-primer#representational-state-transfer-rest):
+We'll use a public [**REST API**](../../../README.md#representational-state-transfer-rest):
 
 ```
 $ curl -X POST --data '{ "expiration_length_in_minutes": "60", \
@@ -159,13 +165,13 @@ $ curl -X POST --data '{ "expiration_length_in_minutes": "60", \
 
 Response:
 
-```
+```json
 {
     "shortlink": "foobar"
 }
 ```
 
-For internal communications, we could use [Remote Procedure Calls](https://github.com/donnemartin/system-design-primer#remote-procedure-call-rpc).
+For internal communications, we could use [Remote Procedure Calls](../../../README.md#remote-procedure-call-rpc).
 
 ### Use case: User enters a paste's url and views the contents
 
@@ -184,7 +190,7 @@ $ curl https://pastebin.com/api/v1/paste?shortlink=foobar
 
 Response:
 
-```
+```json
 {
     "paste_contents": "Hello World",
     "created_at": "YYYY-MM-DD HH:MM:SS",
@@ -199,6 +205,10 @@ Since realtime analytics are not a requirement, we could simply **MapReduce** th
 **Clarify with your interviewer how much code you are expected to write**.
 
 ```python
+from mrjob.job import MRJob
+from mrjob.step import MRStep
+
+
 class HitCounts(MRJob):
 
     def extract_url(self, line):
@@ -229,11 +239,18 @@ class HitCounts(MRJob):
         (2016-01, url1), 1
         """
         yield key, sum(values)
+
+    def steps(self):
+        """Run the map and reduce steps."""
+        return [
+            MRStep(mapper=self.mapper,
+                   reducer=self.reducer)
+        ]
 ```
 
 ### Use case: Service deletes expired pastes
 
-To delete expired pastes, we could just scan the **SQL Database** for all entries whose expiration timestamp are older than the current timestamp.  All expired entries would then be deleted (or  marked as expired) from the table.
+To delete expired pastes, we could scan the **SQL Database** for all entries with a non-null `expiration_length_in_minutes` where `created_at + expiration_length_in_minutes` is older than the current timestamp.  All expired entries would then be deleted (or marked as expired) from the table.
 
 ## Step 4: Scale the design
 
@@ -245,24 +262,24 @@ To delete expired pastes, we could just scan the **SQL Database** for all entrie
 
 State you would do this iteratively: 1) **Benchmark/Load Test**, 2) **Profile** for bottlenecks 3) address bottlenecks while evaluating alternatives and trade-offs, and 4) repeat.  See [Design a system that scales to millions of users on AWS](../scaling_aws/README.md) as a sample on how to iteratively scale the initial design.
 
-It's important to discuss what bottlenecks you might encounter with the initial design and how you might address each of them.  For example, what issues are addressed by adding a **Load Balancer** with multiple **Web Servers**?  **CDN**?  **Master-Slave Replicas**?  What are the alternatives and **Trade-Offs** for each?
+It's important to discuss what bottlenecks you might encounter with the initial design and how you might address each of them.  For example, what issues are addressed by adding a **Load Balancer** with multiple **Web Servers**?  **CDN**?  **Leader-Follower Replicas**?  What are the alternatives and **Trade-Offs** for each?
 
 We'll introduce some components to complete the design and to address scalability issues.  Internal load balancers are not shown to reduce clutter.
 
-*To avoid repeating discussions*, refer to the following [system design topics](https://github.com/donnemartin/system-design-primer#index-of-system-design-topics) for main talking points, tradeoffs, and alternatives:
+*To avoid repeating discussions*, refer to the following [system design topics](../../../README.md#index-of-system-design-topics) for main talking points, tradeoffs, and alternatives:
 
-* [DNS](https://github.com/donnemartin/system-design-primer#domain-name-system)
-* [CDN](https://github.com/donnemartin/system-design-primer#content-delivery-network)
-* [Load balancer](https://github.com/donnemartin/system-design-primer#load-balancer)
-* [Horizontal scaling](https://github.com/donnemartin/system-design-primer#horizontal-scaling)
-* [Web server (reverse proxy)](https://github.com/donnemartin/system-design-primer#reverse-proxy-web-server)
-* [API server (application layer)](https://github.com/donnemartin/system-design-primer#application-layer)
-* [Cache](https://github.com/donnemartin/system-design-primer#cache)
-* [Relational database management system (RDBMS)](https://github.com/donnemartin/system-design-primer#relational-database-management-system-rdbms)
-* [SQL write master-slave failover](https://github.com/donnemartin/system-design-primer#fail-over)
-* [Master-slave replication](https://github.com/donnemartin/system-design-primer#leader-follower-replication)
-* [Consistency patterns](https://github.com/donnemartin/system-design-primer#consistency-patterns)
-* [Availability patterns](https://github.com/donnemartin/system-design-primer#availability-patterns)
+* [DNS](../../../README.md#domain-name-system)
+* [CDN](../../../README.md#content-delivery-network)
+* [Load balancer](../../../README.md#load-balancer)
+* [Horizontal scaling](../../../README.md#horizontal-scaling)
+* [Web server (reverse proxy)](../../../README.md#reverse-proxy-web-server)
+* [API server (application layer)](../../../README.md#application-layer)
+* [Cache](../../../README.md#cache)
+* [Relational database management system (RDBMS)](../../../README.md#relational-database-management-system-rdbms)
+* [SQL write leader-follower failover](../../../README.md#fail-over)
+* [Leader-follower replication](../../../README.md#leader-follower-replication)
+* [Consistency patterns](../../../README.md#consistency-patterns)
+* [Availability patterns](../../../README.md#availability-patterns)
 
 The **Analytics Database** could use a data warehousing solution such as Amazon Redshift or Google BigQuery.
 
@@ -272,10 +289,10 @@ To address the 40 *average* read requests per second (higher at peak), traffic f
 
 4 *average* paste writes per second (with higher at peak) should be do-able for a single **SQL Write Master-Slave**.  Otherwise, we'll need to employ additional SQL scaling patterns:
 
-* [Federation](https://github.com/donnemartin/system-design-primer#federation)
-* [Sharding](https://github.com/donnemartin/system-design-primer#sharding)
-* [Denormalization](https://github.com/donnemartin/system-design-primer#denormalization)
-* [SQL Tuning](https://github.com/donnemartin/system-design-primer#sql-tuning)
+* [Federation](../../../README.md#federation)
+* [Sharding](../../../README.md#sharding)
+* [Denormalization](../../../README.md#denormalization)
+* [SQL Tuning](../../../README.md#sql-tuning)
 
 We should also consider moving some data to a **NoSQL Database**.
 
@@ -283,52 +300,52 @@ We should also consider moving some data to a **NoSQL Database**.
 
 > Additional topics to dive into, depending on the problem scope and time remaining.
 
-#### NoSQL
+### NoSQL
 
-* [Key-value store](https://github.com/donnemartin/system-design-primer#key-value-store)
-* [Document store](https://github.com/donnemartin/system-design-primer#document-store)
-* [Wide column store](https://github.com/donnemartin/system-design-primer#wide-column-store)
-* [Graph database](https://github.com/donnemartin/system-design-primer#graph-database)
-* [SQL vs NoSQL](https://github.com/donnemartin/system-design-primer#sql-or-nosql)
+* [Key-value store](../../../README.md#key-value-store)
+* [Document store](../../../README.md#document-store)
+* [Wide column store](../../../README.md#wide-column-store)
+* [Graph database](../../../README.md#graph-database)
+* [SQL vs NoSQL](../../../README.md#sql-or-nosql)
 
 ### Caching
 
 * Where to cache
-    * [Client caching](https://github.com/donnemartin/system-design-primer#client-caching)
-    * [CDN caching](https://github.com/donnemartin/system-design-primer#cdn-caching)
-    * [Web server caching](https://github.com/donnemartin/system-design-primer#web-server-caching)
-    * [Database caching](https://github.com/donnemartin/system-design-primer#database-caching)
-    * [Application caching](https://github.com/donnemartin/system-design-primer#application-caching)
+    * [Client caching](../../../README.md#client-caching)
+    * [CDN caching](../../../README.md#cdn-caching)
+    * [Web server caching](../../../README.md#web-server-caching)
+    * [Database caching](../../../README.md#database-caching)
+    * [Application caching](../../../README.md#application-caching)
 * What to cache
-    * [Caching at the database query level](https://github.com/donnemartin/system-design-primer#caching-at-the-database-query-level)
-    * [Caching at the object level](https://github.com/donnemartin/system-design-primer#caching-at-the-object-level)
+    * [Caching at the database query level](../../../README.md#caching-at-the-database-query-level)
+    * [Caching at the object level](../../../README.md#caching-at-the-object-level)
 * When to update the cache
-    * [Cache-aside](https://github.com/donnemartin/system-design-primer#cache-aside)
-    * [Write-through](https://github.com/donnemartin/system-design-primer#write-through)
-    * [Write-behind (write-back)](https://github.com/donnemartin/system-design-primer#write-behind-write-back)
-    * [Refresh ahead](https://github.com/donnemartin/system-design-primer#refresh-ahead)
+    * [Cache-aside](../../../README.md#cache-aside)
+    * [Write-through](../../../README.md#write-through)
+    * [Write-behind (write-back)](../../../README.md#write-behind-write-back)
+    * [Refresh ahead](../../../README.md#refresh-ahead)
 
 ### Asynchronism and microservices
 
-* [Message queues](https://github.com/donnemartin/system-design-primer#message-queues)
-* [Task queues](https://github.com/donnemartin/system-design-primer#task-queues)
-* [Back pressure](https://github.com/donnemartin/system-design-primer#back-pressure)
-* [Microservices](https://github.com/donnemartin/system-design-primer#microservices)
+* [Message queues](../../../README.md#message-queues)
+* [Task queues](../../../README.md#task-queues)
+* [Back pressure](../../../README.md#back-pressure)
+* [Microservices](../../../README.md#microservices)
 
 ### Communications
 
 * Discuss tradeoffs:
-    * External communication with clients - [HTTP APIs following REST](https://github.com/donnemartin/system-design-primer#representational-state-transfer-rest)
-    * Internal communications - [RPC](https://github.com/donnemartin/system-design-primer#remote-procedure-call-rpc)
-* [Service discovery](https://github.com/donnemartin/system-design-primer#service-discovery)
+    * External communication with clients - [HTTP APIs following REST](../../../README.md#representational-state-transfer-rest)
+    * Internal communications - [RPC](../../../README.md#remote-procedure-call-rpc)
+* [Service discovery](../../../README.md#service-discovery)
 
 ### Security
 
-Refer to the [security section](https://github.com/donnemartin/system-design-primer#security).
+Refer to the [security section](../../../README.md#security).
 
 ### Latency numbers
 
-See [Latency numbers every programmer should know](https://github.com/donnemartin/system-design-primer#latency-numbers-every-programmer-should-know).
+See [Latency numbers every programmer should know](../../../README.md#latency-numbers-every-programmer-should-know).
 
 ### Ongoing
 
