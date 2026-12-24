@@ -1851,16 +1851,16 @@ L1 cache reference                           0.5 ns
 Branch mispredict                            5   ns
 L2 cache reference                           7   ns                      14x L1 cache
 Mutex lock/unlock                           25   ns
-Main memory reference                      100   ns                      20x L2 cache, 200x L1 cache
-Compress 1K bytes with Zippy            10,000   ns       10 μs
+Main memory reference                      100   ns                      14.3x L2 cache, 200x L1 cache
+Compress 1 KB with Zippy                10,000   ns       10 μs
 Send 1 KB over 1 Gbps network           10,000   ns       10 μs
-Read 4 KB randomly from SSD*           150,000   ns      150 μs          ~1GB/sec SSD
+Read 4 KB randomly from SSD            150,000   ns      150 μs          ~27 MB/s random
 Read 1 MB sequentially from memory     250,000   ns      250 μs
 Round trip within same datacenter      500,000   ns      500 μs
-Read 1 MB sequentially from SSD*     1,000,000   ns    1,000 μs    1 ms  ~1GB/sec SSD, 4X memory
+Read 1 MB sequentially from SSD      1,000,000   ns    1,000 μs    1 ms  ~1 GB/s seq, 4x memory
 HDD seek                            10,000,000   ns   10,000 μs   10 ms  20x datacenter roundtrip
-Read 1 MB sequentially from 1 Gbps  10,000,000   ns   10,000 μs   10 ms  40x memory, 10X SSD
-Read 1 MB sequentially from HDD     20,000,000   ns   20,000 μs   20 ms  80x memory, 20X SSD
+Read 1 MB sequentially from 1 Gbps  10,000,000   ns   10,000 μs   10 ms  40x memory, 10x SSD
+Read 1 MB sequentially from HDD     20,000,000   ns   20,000 μs   20 ms  80x memory, 20x SSD
 Send packet CA->Netherlands->CA    150,000,000   ns  150,000 μs  150 ms
 
 Notes
