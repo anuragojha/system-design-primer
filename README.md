@@ -733,7 +733,7 @@ Load balancers can also help with horizontal scaling, improving performance and 
 ### Source(s) and further reading
 
 * [NGINX architecture](https://www.nginx.com/blog/inside-nginx-how-we-designed-for-performance-scale/)
-* [HAProxy architecture guide](http://www.haproxy.org/download/1.2/doc/architecture.txt)
+* [HAProxy architecture guide](https://github.com/haproxy/haproxy/blob/master/doc/intro.txt)
 * [Scalability](https://web.archive.org/web/20220530193911/https://www.lecloud.net/post/7295452622/scalability-for-dummies-part-1-clones)
 * [Wikipedia](https://en.wikipedia.org/wiki/Load_balancing_(computing))
 * [Layer 4 load balancing](https://www.nginx.com/resources/glossary/layer-4-load-balancing/)
@@ -781,7 +781,7 @@ Additional benefits include:
 
 * [Reverse proxy vs load balancer](https://www.nginx.com/resources/glossary/reverse-proxy-vs-load-balancer/)
 * [NGINX architecture](https://www.nginx.com/blog/inside-nginx-how-we-designed-for-performance-scale/)
-* [HAProxy architecture guide](http://www.haproxy.org/download/1.2/doc/architecture.txt)
+* [HAProxy architecture guide](https://github.com/haproxy/haproxy/blob/master/doc/intro.txt)
 * [Wikipedia](https://en.wikipedia.org/wiki/Reverse_proxy)
 * [API gateways (Azure Architecture Center)](https://learn.microsoft.com/en-us/azure/architecture/microservices/design/gateway)
 
