@@ -992,10 +992,10 @@ Benchmarking and profiling might point you to the following optimizations.
 
 * MySQL dumps to disk in contiguous blocks for fast access.
 * Use `TEXT` for large blocks of text such as blog posts.  `TEXT` also allows for boolean searches.  Using a `TEXT` field results in storing a pointer on disk that is used to locate the text block.
-* Use `INT` for larger numbers up to 2^32 or 4 billion.
+* Use `INT` for signed integers up to `2^31 - 1` (~2.15 billion), or `INT UNSIGNED` up to `2^32 - 1` (~4.29 billion) where supported.
 * Use `DECIMAL` for currency to avoid floating point representation errors.
 * Avoid storing large `BLOBS`, store the location of where to get the object instead.
-* `VARCHAR(255)` is the largest number of characters that can be counted in an 8-bit number, often maximizing the use of a byte in some RDBMS.
+* In MySQL, `VARCHAR` length prefixes take 1 byte for values up to 255 **bytes** (not characters under multi-byte encodings like `utf8mb4`, where 255 characters can require up to 1,020 bytes and a 2-byte prefix).
 * Set the `NOT NULL` constraint where applicable to [improve search performance](http://stackoverflow.com/questions/1017239/how-do-null-values-affect-performance-in-a-database-search).
 
 ##### Use good indices
@@ -1016,7 +1016,7 @@ Benchmarking and profiling might point you to the following optimizations.
 
 ##### Tune the query cache
 
-* In some cases, the [query cache](https://dev.mysql.com/doc/refman/5.7/en/query-cache.html) could lead to [performance issues](https://www.percona.com/blog/2016/10/12/mysql-5-7-performance-tuning-immediately-after-installation/).
+* In MySQL 5.7 and earlier, the [query cache](https://dev.mysql.com/doc/refman/5.7/en/query-cache.html) could lead to [performance issues](https://www.percona.com/blog/2016/10/12/mysql-5-7-performance-tuning-immediately-after-installation/); it was deprecated in MySQL 5.7.20 and removed in MySQL 8.0.
 
 ##### Source(s) and further reading: SQL tuning
 
