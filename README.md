@@ -1351,7 +1351,7 @@ The user is not blocked and the job is processed in the background.  During this
 
 **[RabbitMQ](https://www.rabbitmq.com/)** is popular but requires you to adapt to the 'AMQP' protocol and manage your own nodes.
 
-**[Amazon SQS](https://aws.amazon.com/sqs/)** is hosted but can have high latency and has the possibility of messages being delivered twice.
+**[Amazon SQS](https://aws.amazon.com/sqs/)** Standard queues are hosted, offer nearly unlimited throughput, and guarantee at-least-once delivery (possible duplicates and out-of-order delivery). [SQS FIFO queues](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-fifo-queues.html) offer strict ordering and exactly-once processing within a deduplication interval; default FIFO mode supports 300 TPS (3,000 msg/s batched) per partition per API action, while [high throughput mode](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/high-throughput-fifo.html) raises [regional limits](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html) up to 70,000 TPS non-batched (700,000 msg/s batched with 10 messages per call) in select regions (2,400 TPS default in other regions).
 
 ### Task queues
 
